@@ -468,7 +468,7 @@ export default function Landing({ images }) {
           <div><h5>Bantuan</h5><a href="#faq">FAQ</a><a href="#faq">Garansi</a><a href="#penawaran">Jadwal Survei</a><a href="#penawaran">Request Servis</a></div>
           <div className="contact">
             <h5>Kontak</h5>
-            <p><Icon name="pin" /> Jl. Contoh No. 123, Kota Anda</p>
+            <p><Icon name="pin" /> Jl. Tentara Pelajar No. 123, Cilacap</p>
             <p><Icon name="phone" /> 0812-3456-7890</p>
             <p><Icon name="mail" /> info@bbcctvkomputer.id</p>
             <p><Icon name="clock" /> Senin – Sabtu: 08.00 – 20.00</p>
