@@ -1,0 +1,7 @@
+node_modules
+.next
+.env*.local
+data/images.json
+uploads/*
+!uploads/.gitkeep
+*.zip
