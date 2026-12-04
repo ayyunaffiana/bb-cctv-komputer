@@ -7,7 +7,7 @@ export function Logo({ url }) {
       {url ? <img src={url} alt="BB CCTV & Komputer" className="logo-img" /> : (
         <>
           <span className="logo-mark">
-            <svg viewBox="0 0 48 48"><path d="M24 3l17 6v13c0 11-7.5 19.5-17 23C14.5 41.5 7 33 7 22V9z" fill="#ff5a1f" /><circle cx="24" cy="23" r="9" fill="#fff" /><circle cx="24" cy="23" r="5.5" fill="#111827" /><circle cx="26" cy="21" r="1.8" fill="#fff" /></svg>
+            <svg viewBox="0 0 48 48"><path d="M24 3l17 6v13c0 11-7.5 19.5-17 23C14.5 41.5 7 33 7 22V9z" fill="#1a6fd6" /><circle cx="24" cy="23" r="9" fill="#fff" /><circle cx="24" cy="23" r="5.5" fill="#111827" /><circle cx="26" cy="21" r="1.8" fill="#fff" /></svg>
           </span>
           <span className="logo-text"><b>BB <em>CCTV</em></b><small>&amp; KOMPUTER</small></span>
         </>
