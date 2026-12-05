@@ -2,8 +2,8 @@ import "./globals.css";
 import "./admin/admin.css";
 
 export const metadata = {
-  title: "BEBE Computer & CCTV Cilacap — Jual & Pasang CCTV",
-  description: "BEBE Computer & CCTV Cilacap: jual & pasang CCTV, komputer, printer, proyektor, running text, jam digital masjid, dan GPS tracker. Survei gratis, garansi resmi.",
+  title: "BEBE CCTV & Computer Cilacap — Jual & Pasang CCTV",
+  description: "BEBE CCTV & Computer Cilacap: jual & pasang CCTV, komputer, printer, proyektor, running text, jam digital masjid, dan GPS tracker. Survei gratis, garansi resmi.",
 };
 
 export default function RootLayout({ children }) {

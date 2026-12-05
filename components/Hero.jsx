@@ -17,10 +17,10 @@ export function LogoMark() {
 export function Logo({ url }) {
   return (
     <a href="#beranda" className="logo">
-      {url ? <img src={url} alt="BEBE Computer & CCTV" className="logo-img" /> : (
+      {url ? <img src={url} alt="BEBE CCTV & Computer" className="logo-img" /> : (
         <>
           <span className="logo-mark"><LogoMark /></span>
-          <span className="logo-text"><b>BEBE <em>COMPUTER</em></b><small>&amp; CCTV</small></span>
+          <span className="logo-text"><b>BEBE <em>CCTV</em></b><small>&amp; COMPUTER</small></span>
         </>
       )}
     </a>
