@@ -46,11 +46,12 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
 .navbar.scrolled{border-color:var(--line);box-shadow:0 6px 20px rgba(0,0,0,.05)}
 .nav-inner{display:flex;align-items:center;gap:24px;height:72px}
 .logo{display:flex;align-items:center;gap:10px}
-.logo-mark svg{width:44px;height:44px;stroke:none}
+.logo-mark{color:var(--dark);display:flex}
+.logo-mark svg{width:60px;height:40px}
 .logo-text{display:flex;flex-direction:column;line-height:1}
 .logo-text b{font-size:1.45rem;font-weight:800;letter-spacing:-.5px}
 .logo-text em{font-style:normal;color:var(--primary)}
-.logo-text small{font-size:.62rem;letter-spacing:.35em;color:var(--muted);margin-top:4px;font-weight:600}
+.logo-text small{font-size:.62rem;letter-spacing:.3em;color:var(--muted);margin-top:4px;font-weight:600}
 .nav-links{display:flex;gap:22px;margin-left:12px}
 .nav-links a{font-size:.88rem;font-weight:500;position:relative;padding:6px 0;color:#374151}
 .nav-links a::after{content:"";position:absolute;left:0;bottom:-2px;height:2px;width:0;background:var(--primary);transition:.3s}

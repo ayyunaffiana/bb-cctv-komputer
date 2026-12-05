@@ -1,15 +1,26 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 
+const B = "M62 18h18a11 11 0 0 1 0 22a11 11 0 0 1 0 22H62zM68 25v9h11a4.5 4.5 0 0 0 0-9zM68 46v9h12a4.5 4.5 0 0 0 0-9z";
+
+export function LogoMark() {
+  return (
+    <svg viewBox="0 0 120 80" aria-hidden="true">
+      <rect x="3.5" y="5.5" width="113" height="69" rx="30" fill="none" stroke="currentColor" strokeWidth="5" />
+      <rect x="10.5" y="11.5" width="99" height="57" rx="24" fill="none" stroke="currentColor" strokeWidth="2.5" />
+      <path d={B} fill="currentColor" fillRule="evenodd" />
+      <path d={B} fill="currentColor" fillRule="evenodd" transform="translate(120 0) scale(-1 1)" />
+    </svg>
+  );
+}
+
 export function Logo({ url }) {
   return (
     <a href="#beranda" className="logo">
-      {url ? <img src={url} alt="BB CCTV & Komputer" className="logo-img" /> : (
+      {url ? <img src={url} alt="BEBE Computer & CCTV" className="logo-img" /> : (
         <>
-          <span className="logo-mark">
-            <svg viewBox="0 0 48 48"><path d="M24 3l17 6v13c0 11-7.5 19.5-17 23C14.5 41.5 7 33 7 22V9z" fill="#1a6fd6" /><circle cx="24" cy="23" r="9" fill="#fff" /><circle cx="24" cy="23" r="5.5" fill="#111827" /><circle cx="26" cy="21" r="1.8" fill="#fff" /></svg>
-          </span>
-          <span className="logo-text"><b>BB <em>CCTV</em></b><small>&amp; KOMPUTER</small></span>
+          <span className="logo-mark"><LogoMark /></span>
+          <span className="logo-text"><b>BEBE <em>COMPUTER</em></b><small>&amp; CCTV</small></span>
         </>
       )}
     </a>
