@@ -471,3 +471,28 @@ details p{padding:0 20px 18px;color:var(--muted);font-size:.87rem}
 
 .logo-img{height:46px;width:auto;max-width:200px;object-fit:contain}
 .cta-actions .btn svg{width:16px;height:16px}
+
+/* Layanan lengkap */
+.hero-also{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:-10px 0 26px;max-width:560px}
+.hero-also small{font-size:.75rem;font-weight:600;color:var(--muted);margin-right:2px}
+.hero-also a{display:inline-flex;align-items:center;gap:6px;font-size:.74rem;font-weight:600;padding:6px 11px;border-radius:999px;background:rgba(255,255,255,.85);border:1px solid var(--line);transition:.2s}
+.hero-also a svg{width:15px;height:15px;stroke:var(--primary)}
+.hero-also a:hover{border-color:var(--primary);color:var(--primary)}
+.services{background:#f5f9ff}
+.services .section-head .muted{max-width:380px;font-size:.9rem}
+.svc-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:18px}
+.svc{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:22px;display:flex;flex-direction:column;gap:8px;transition:.3s}
+.svc:hover{transform:translateY(-4px);box-shadow:var(--shadow);border-color:var(--primary)}
+.svc-ic{width:50px;height:50px;border-radius:14px;display:grid;place-items:center;background:#eaf4ff}
+.svc-ic svg{width:26px;height:26px;stroke:var(--primary)}
+.svc h3{font-size:1.05rem}
+.svc p{font-size:.82rem;color:var(--muted);flex:1}
+.svc-link{align-self:flex-start;background:none;border:0;padding:0;font:inherit;font-size:.8rem;font-weight:600;color:var(--primary);cursor:pointer}
+.svc.main{grid-row:span 2;background:linear-gradient(150deg,#0b1d45,#1a6fd6 70%,#22b5ee);color:#fff;border:0;justify-content:flex-end;padding:28px}
+.svc.main .svc-ic{background:rgba(255,255,255,.15);width:64px;height:64px}
+.svc.main .svc-ic svg{stroke:#fff;width:34px;height:34px}
+.svc.main h3{font-size:1.6rem}
+.svc.main p{color:#dbeafe;flex:0;font-size:.92rem}
+.svc.main .svc-link{color:#fff}
+@media (max-width:1100px){.svc-grid{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:640px){.svc-grid{grid-template-columns:1fr}.svc.main{grid-row:auto}.hero-also{margin-top:-6px}}

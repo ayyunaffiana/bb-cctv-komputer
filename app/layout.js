@@ -2,8 +2,8 @@ import "./globals.css";
 import "./admin/admin.css";
 
 export const metadata = {
-  title: "BB CCTV & Komputer — Solusi Keamanan & IT Terpercaya",
-  description: "BB CCTV dan Komputer: jual & pasang CCTV, servis komputer & laptop, rakit PC, jaringan LAN/WiFi. Survei gratis, teknisi profesional, garansi resmi.",
+  title: "BEBE Computer & CCTV Cilacap — Jual & Pasang CCTV",
+  description: "BEBE Computer & CCTV Cilacap: jual & pasang CCTV, komputer, printer, proyektor, running text, jam digital masjid, dan GPS tracker. Survei gratis, garansi resmi.",
 };
 
 export default function RootLayout({ children }) {

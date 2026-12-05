@@ -32,6 +32,12 @@ const P = {
   upload: <><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4" /><path d="M17 8l-5-5-5 5M12 3v12" /></>,
   link: <><path d="M10 13a5 5 0 007.5.5l3-3a5 5 0 00-7-7l-1.7 1.7" /><path d="M14 11a5 5 0 00-7.5-.5l-3 3a5 5 0 007 7l1.7-1.7" /></>,
   reset: <><path d="M3 12a9 9 0 109-9 9.7 9.7 0 00-6.7 2.8L3 8" /><path d="M3 3v5h5" /></>,
+  cctv: <><path d="M2 8l14-4 2 6-14 4z" /><path d="M7 13l1 4M3 17h5M16.5 8.5L21 10v4l-3-1" /></>,
+  printer: <><path d="M6 9V2h12v7" /><rect x="2" y="9" width="20" height="9" rx="2" /><path d="M6 14h12v8H6z" /></>,
+  projector: <><rect x="2" y="7" width="20" height="10" rx="2" /><circle cx="16" cy="12" r="2.8" /><path d="M5.5 10.5h4M5.5 13.5h4M5 17v2.5M19 17v2.5" /></>,
+  ledtext: <><rect x="2" y="5" width="20" height="11" rx="1.5" /><path d="M5 10.5h10M12 8l3 2.5-3 2.5M8 20h8M12 16v4" /></>,
+  masjid: <><path d="M5 21v-8a7 7 0 0114 0v8z" /><path d="M12 6V2M3 21h18" /><circle cx="12" cy="15" r="3" /><path d="M12 13.5V15l1 .8" /></>,
+  gps: <><path d="M3 11l19-9-9 19-2-8z" /></>,
 };
 P.kantor = P.building; P.warnet = P.game;
 

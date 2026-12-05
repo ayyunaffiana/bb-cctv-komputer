@@ -2,11 +2,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Icon from "./Icon";
 import { HeroCamera, LiveModal, Logo } from "./Hero";
-import { fmt, waLink, PRODUCTS, SVG, FEEDS, SPACES, PROJECTS, TIERS, CAM_PRICE, TESTI, FAQ, BRANDS } from "@/lib/data";
+import { fmt, waLink, PRODUCTS, SERVICES, SVG, FEEDS, SPACES, PROJECTS, TIERS, CAM_PRICE, TESTI, FAQ, BRANDS } from "@/lib/data";
 
 const bg = url => (url ? { backgroundImage: `url("${url}")` } : undefined);
 const pct = (v, min, max) => ({ "--p": ((v - min) / (max - min)) * 100 + "%" });
-const WORDS = ["CCTV & Keamanan", "Servis Komputer", "Laptop & PC Rakitan", "Jaringan & WiFi"];
+const WORDS = ["Rumah & Toko", "Kantor & Gudang", "Sekolah & Masjid", "Pantau dari HP"];
 
 function ProductMedia({ p, images }) {
   const url = images[`product.${p.id}`];
@@ -167,7 +167,7 @@ export default function Landing({ images }) {
     toast("Membuka WhatsApp...");
   };
 
-  const navItems = [["beranda", "Beranda"], ["produk", "Produk"], ["solusi", "Solusi"], ["komputer", "Komputer"], ["kalkulator", "Kalkulator"], ["proyek", "Proyek"], ["kontak", "Kontak"]];
+  const navItems = [["beranda", "Beranda"], ["layanan", "Layanan"], ["produk", "Produk"], ["solusi", "Solusi"], ["komputer", "Komputer"], ["kalkulator", "Kalkulator"], ["kontak", "Kontak"]];
 
   return (
     <>
@@ -207,9 +207,13 @@ export default function Landing({ images }) {
           <div className="hero-bg" style={{ "--hero-img": images["hero.bg"] ? `url("${images["hero.bg"]}")` : "none" }} />
           <div className="container hero-inner">
             <div className="hero-copy reveal">
-              <p className="eyebrow">AMAN DI RUMAH. LANCAR DI KANTOR.</p>
-              <h1>Solusi Lengkap<br /><span className="accent">{typed}</span><br />&amp; Komputer</h1>
-              <p className="lead">Lindungi yang paling berharga dengan CCTV pintar, dan jaga bisnis tetap produktif dengan layanan komputer, laptop &amp; jaringan dari teknisi berpengalaman.</p>
+              <p className="eyebrow">SPESIALIS CCTV &amp; KEAMANAN — CILACAP</p>
+              <h1>Jual &amp; Pasang CCTV<br />untuk <span className="accent">{typed}</span></h1>
+              <p className="lead">Pantau rumah dan usaha dari HP, siang maupun malam. Kami tangani survei, pemasangan, setting, hingga servis CCTV, dengan garansi resmi.</p>
+              <div className="hero-also">
+                <small>Juga melayani:</small>
+                {SERVICES.filter(x => !x.main).map(x => <a key={x.name} href="#layanan"><Icon name={x.icon} />{x.name}</a>)}
+              </div>
               <div className="hero-cta">
                 <a href="#penawaran" className="btn btn-primary">Survei Lokasi Gratis <span>→</span></a>
                 <button className="btn btn-ghost" onClick={() => setModal(0)}><span className="play">▶</span> Lihat Demo Live View</button>
@@ -250,6 +254,26 @@ export default function Landing({ images }) {
               <div><Icon name="shield" />Produk<br />Asli</div>
               <div><Icon name="tag" />Harga<br />Terbaik</div>
               <div><Icon name="headset" />Support<br />Ahli</div>
+            </div>
+          </div>
+        </section>
+
+        {/* SERVICES */}
+        <section className="section services" id="layanan">
+          <div className="container">
+            <div className="section-head reveal">
+              <div><p className="eyebrow small">LAYANAN LENGKAP KAMI</p><h2 className="serif">CCTV, Komputer &amp; Perangkat Elektronik</h2></div>
+              <p className="muted">Satu tempat untuk kebutuhan keamanan, IT, dan perangkat digital rumah, usaha, sekolah, hingga masjid.</p>
+            </div>
+            <div className="svc-grid">
+              {SERVICES.map(x => (
+                <div key={x.name} className={`svc reveal ${x.main ? "main" : ""}`}>
+                  <span className="svc-ic"><Icon name={x.icon} /></span>
+                  <h3>{x.name}</h3>
+                  <p>{x.desc}</p>
+                  <button className="svc-link" onClick={() => prefill(x.form, `Halo, saya ingin tanya layanan ${x.name}.`)}>Tanya layanan ini →</button>
+                </div>
+              ))}
             </div>
           </div>
         </section>
@@ -432,7 +456,7 @@ export default function Landing({ images }) {
               </div>
               <label>Kebutuhan
                 <select value={form.layanan} onChange={e => setForm({ ...form, layanan: e.target.value })}>
-                  {["Pasang CCTV Baru", "Servis / Perbaikan CCTV", "Servis Laptop / PC", "Rakit PC Custom", "Jaringan LAN / WiFi", "Beli Produk"].map(o => <option key={o}>{o}</option>)}
+                  {["Pasang CCTV Baru", "Servis / Perbaikan CCTV", "Servis Laptop / PC", "Rakit PC Custom", "Printer", "Proyektor", "Running Text", "Jam Digital Masjid", "GPS Tracker", "Jaringan LAN / WiFi", "Beli Produk"].map(o => <option key={o}>{o}</option>)}
                 </select>
               </label>
               <label>Alamat / Lokasi<input placeholder="Kota / kecamatan" value={form.lokasi} onChange={e => setForm({ ...form, lokasi: e.target.value })} /></label>
