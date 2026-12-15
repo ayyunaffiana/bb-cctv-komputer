@@ -5,6 +5,7 @@ import path from "path";
 import { isAdmin } from "@/lib/auth";
 import { setImage, UPLOAD_DIR } from "@/lib/images";
 import { DEFAULT_IMAGES } from "@/lib/imageSlots";
+import { hasCloudinary, uploadImageToCloudinary } from "@/lib/cloudinary";
 
 const TYPES = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif", "image/svg+xml": "svg" };
 const MAX = 5 * 1024 * 1024;
@@ -20,10 +21,30 @@ export async function POST(req) {
   if (!ext) return NextResponse.json({ error: "Format harus JPG, PNG, WEBP, GIF, atau SVG" }, { status: 400 });
   if (file.size > MAX) return NextResponse.json({ error: "Ukuran maksimal 5MB" }, { status: 400 });
 
-  const name = `${key.replace(/[^a-z0-9-]/gi, "-")}-${Date.now()}.${ext}`;
-  await fs.mkdir(UPLOAD_DIR, { recursive: true });
-  await fs.writeFile(path.join(UPLOAD_DIR, name), Buffer.from(await file.arrayBuffer()));
-  const images = await setImage(key, `/uploads/${name}`);
-  revalidatePath("/");
-  return NextResponse.json(images);
+  try {
+    const buffer = Buffer.from(await file.arrayBuffer());
+    let imageUrl;
+
+    if (hasCloudinary()) {
+      imageUrl = await uploadImageToCloudinary(buffer, { key, ext, mimeType: file.type });
+    } else {
+      if (process.env.VERCEL) {
+        return NextResponse.json(
+          { error: "Konfigurasi Cloudinary (CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET) belum diisi" },
+          { status: 500 }
+        );
+      }
+      const name = `${key.replace(/[^a-z0-9-]/gi, "-")}-${Date.now()}.${ext}`;
+      await fs.mkdir(UPLOAD_DIR, { recursive: true });
+      await fs.writeFile(path.join(UPLOAD_DIR, name), buffer);
+      imageUrl = `/uploads/${name}`;
+    }
+
+    const images = await setImage(key, imageUrl);
+    revalidatePath("/");
+    return NextResponse.json(images);
+  } catch (err) {
+    console.error("Upload gambar gagal:", err);
+    return NextResponse.json({ error: err?.message || "Gagal mengunggah gambar" }, { status: 500 });
+  }
 }
