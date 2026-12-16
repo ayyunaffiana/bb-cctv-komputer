@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Icon from "@/components/Icon";
-import { fmt, PRODUCTS } from "@/lib/data";
+import { fmt, PRODUCT_CATS, PRODUCTS, PROJECTS } from "@/lib/data";
 import { IMAGE_SLOT_MAP } from "@/lib/imageSlots";
 import {
   ALLOWED_ACCEPT,
@@ -19,11 +19,6 @@ import {
 const RAKITAN_TAB = "Rekomendasi Rakitan";
 const TESTI_TAB = "Testimoni";
 const CALC_TAB = "Kalkulator CCTV";
-const PRODUCT_CATS = [
-  ["cctv", "CCTV & Keamanan"],
-  ["komputer", "Komputer & Laptop"],
-  ["jaringan", "Jaringan & Aksesoris"],
-];
 const AVATAR_COLORS = [
   ["#f97316", "Oranye"],
   ["#0ea5e9", "Biru"],
@@ -62,9 +57,12 @@ function checkImageDimensions(file) {
   });
 }
 
-function Slot({ slot, entry, product, onSaved, onCatalogSaved, toast }) {
+function Slot({ slot, entry, product, project, onSaved, onCatalogSaved, toast }) {
   const isProduct = slot.key.startsWith("product.") && product;
+  const isProject = slot.key.startsWith("project.") && project;
+  const isCatalogItem = isProduct || isProject;
   const defaultProduct = isProduct ? PRODUCTS.find((p) => p.id === product.id) : null;
+  const defaultProject = isProject && Number.isInteger(Number(project.id) - 1) ? PROJECTS[Number(project.id) - 1] : null;
 
   const url = entry?.url ?? slot.url;
   const defaultTitle = slot.title ?? "";
@@ -77,11 +75,11 @@ function Slot({ slot, entry, product, onSaved, onCatalogSaved, toast }) {
   const [showLink, setShowLink] = useState(false);
   const [drag, setDrag] = useState(false);
 
-  const [title, setTitle] = useState(isProduct ? product.name : savedTitle);
-  const [description, setDescription] = useState(isProduct ? product.desc : savedDescription);
+  const [title, setTitle] = useState(isProduct ? product.name : isProject ? project.title : savedTitle);
+  const [description, setDescription] = useState(isProduct ? product.desc : isProject ? project.place : savedDescription);
   const [price, setPrice] = useState(isProduct ? String(product.price) : "");
   const [cat, setCat] = useState(isProduct ? product.cat : "cctv");
-  const [badge, setBadge] = useState(isProduct ? product.badge || "" : "");
+  const [badge, setBadge] = useState(isProduct ? product.badge || "" : isProject ? project.tag || "" : "");
 
   const [errorMsg, setErrorMsg] = useState("");
   const fileRef = useRef(null);
@@ -93,13 +91,30 @@ function Slot({ slot, entry, product, onSaved, onCatalogSaved, toast }) {
       setPrice(String(product.price));
       setCat(product.cat || "cctv");
       setBadge(product.badge || "");
+    } else if (isProject) {
+      setTitle(project.title);
+      setDescription(project.place);
+      setBadge(project.tag || "");
     } else {
       setTitle(savedTitle);
       setDescription(savedDescription);
     }
-  }, [isProduct, product?.name, product?.desc, product?.price, product?.cat, product?.badge, savedTitle, savedDescription]);
+  }, [
+    isProduct,
+    isProject,
+    product?.name,
+    product?.desc,
+    product?.price,
+    product?.cat,
+    product?.badge,
+    project?.title,
+    project?.place,
+    project?.tag,
+    savedTitle,
+    savedDescription,
+  ]);
 
-  const imgChanged = url !== slot.url || (!isProduct && (savedTitle !== defaultTitle || savedDescription !== defaultDescription));
+  const imgChanged = url !== slot.url || (!isCatalogItem && (savedTitle !== defaultTitle || savedDescription !== defaultDescription));
   const productChanged =
     isProduct &&
     defaultProduct &&
@@ -109,21 +124,34 @@ function Slot({ slot, entry, product, onSaved, onCatalogSaved, toast }) {
       product.cat !== defaultProduct.cat ||
       (product.badge || "") !== (defaultProduct.badge || ""));
 
+  const projectChanged =
+    isProject &&
+    defaultProject &&
+    (project.title !== defaultProject.title ||
+      project.place !== defaultProject.place ||
+      (project.tag || "") !== (defaultProject.tag || ""));
+
   const metaDirty = isProduct
     ? title.trim() !== product.name ||
       description.trim() !== product.desc ||
       Number(price) !== product.price ||
       cat !== product.cat ||
       badge.trim() !== (product.badge || "")
-    : title.trim() !== savedTitle || description.trim() !== savedDescription;
+    : isProject
+      ? title.trim() !== project.title ||
+        description.trim() !== project.place ||
+        badge.trim() !== (project.tag || "")
+      : title.trim() !== savedTitle || description.trim() !== savedDescription;
 
   const displayLabel = isProduct
     ? product.name
-    : savedTitle
-      ? slot.label.includes(" — ")
-        ? `${slot.label.split(" — ")[0]} — ${savedTitle}`
-        : savedTitle
-      : slot.label;
+    : isProject
+      ? project.title
+      : savedTitle
+        ? slot.label.includes(" — ")
+          ? `${slot.label.split(" — ")[0]} — ${savedTitle}`
+          : savedTitle
+        : slot.label;
 
   const fail = (message) => {
     setErrorMsg(message);
@@ -146,7 +174,7 @@ function Slot({ slot, entry, product, onSaved, onCatalogSaved, toast }) {
     const metaErr = validateImageFileMeta(file);
     if (metaErr) return fail(metaErr);
 
-    if (!isProduct) {
+    if (!isCatalogItem) {
       const textCheck = validateTitleAndDescription(title, description);
       if (textCheck.error) return fail(textCheck.error);
     }
@@ -161,7 +189,7 @@ function Slot({ slot, entry, product, onSaved, onCatalogSaved, toast }) {
     const fd = new FormData();
     fd.append("key", slot.key);
     fd.append("file", file);
-    if (!isProduct) {
+    if (!isCatalogItem) {
       fd.append("title", title.trim());
       fd.append("description", description.trim());
     }
@@ -171,7 +199,7 @@ function Slot({ slot, entry, product, onSaved, onCatalogSaved, toast }) {
   const put = async (u, includeMeta = true) => {
     setErrorMsg("");
     const payload = { key: slot.key, url: u };
-    if (includeMeta && u !== null && !isProduct) {
+    if (includeMeta && u !== null && !isCatalogItem) {
       const textCheck = validateTitleAndDescription(title, description);
       if (textCheck.error) return fail(textCheck.error);
       payload.title = textCheck.title;
@@ -250,9 +278,70 @@ function Slot({ slot, entry, product, onSaved, onCatalogSaved, toast }) {
     toast(`Info produk ${slot.label} dikembalikan ke default`);
   };
 
+  const saveProjectInfo = async (e) => {
+    e.preventDefault();
+    setErrorMsg("");
+    const cleanTitle = title.trim();
+    const cleanPlace = description.trim();
+    const cleanTag = badge.trim();
+
+    if (!cleanTitle) return fail("Judul proyek wajib diisi.");
+    if (cleanTitle.length > MAX_TITLE_LENGTH) return fail(`Judul maksimal ${MAX_TITLE_LENGTH} karakter.`);
+    if (!cleanPlace) return fail("Lokasi / deskripsi proyek wajib diisi.");
+    if (cleanPlace.length > 200) return fail("Lokasi / deskripsi maksimal 200 karakter.");
+    if (cleanTag.length > 30) return fail("Tag proyek maksimal 30 karakter.");
+
+    setBusy(true);
+    const r = await fetch("/api/admin/catalog", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        type: "project",
+        id: project.id,
+        title: cleanTitle,
+        place: cleanPlace,
+        tag: cleanTag,
+      }),
+    });
+    const data = await r.json().catch(() => ({}));
+    setBusy(false);
+    if (!r.ok) return fail(data.error || "Gagal menyimpan proyek");
+    onCatalogSaved(data);
+    toast(`Proyek ${cleanTitle} diperbarui`);
+  };
+
+  const deleteProject = async () => {
+    setBusy(true);
+    const r = await fetch("/api/admin/catalog", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ type: "project_delete", id: project.id }),
+    });
+    const data = await r.json().catch(() => ({}));
+    setBusy(false);
+    if (!r.ok) return fail(data.error || "Gagal menghapus proyek");
+    onCatalogSaved(data);
+    toast(`Proyek ${project.title} dihapus`);
+  };
+
+  const resetProjectInfo = async () => {
+    setBusy(true);
+    const r = await fetch("/api/admin/catalog", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ type: "project", id: project.id, reset: true }),
+    });
+    const data = await r.json().catch(() => ({}));
+    setBusy(false);
+    if (!r.ok) return fail(data.error || "Gagal mereset proyek");
+    onCatalogSaved(data);
+    toast(`Proyek ${slot.label} dikembalikan ke default`);
+  };
+
   const saveMetaOnly = async (e) => {
     e.preventDefault();
     if (isProduct) return saveProductInfo(e);
+    if (isProject) return saveProjectInfo(e);
     await put(undefined, true);
   };
 
@@ -288,17 +377,17 @@ function Slot({ slot, entry, product, onSaved, onCatalogSaved, toast }) {
 
       <div className="adm-meta">
         <b>{displayLabel}</b>
-        <span className={`adm-badge ${imgChanged || productChanged ? "on" : ""}`}>
-          {imgChanged || productChanged ? "Diubah" : "Default"}
+        <span className={`adm-badge ${imgChanged || productChanged || projectChanged ? "on" : ""}`}>
+          {imgChanged || productChanged || projectChanged ? "Diubah" : "Default"}
         </span>
       </div>
 
       <form className="adm-fields" onSubmit={saveMetaOnly}>
         <label className="adm-field">
-          <span>{isProduct ? "Title Produk" : "Title"}</span>
+          <span>{isProduct ? "Title Produk" : isProject ? "Judul Proyek" : "Title"}</span>
           <input
             type="text"
-            placeholder={isProduct ? "Nama produk" : "Judul gambar (opsional)"}
+            placeholder={isProduct ? "Nama produk" : isProject ? "Contoh: Rumah Tinggal" : "Judul gambar (opsional)"}
             maxLength={MAX_TITLE_LENGTH}
             value={title}
             onChange={(e) => setTitle(e.target.value)}
@@ -306,16 +395,29 @@ function Slot({ slot, entry, product, onSaved, onCatalogSaved, toast }) {
           />
         </label>
         <label className="adm-field">
-          <span>{isProduct ? "Deskripsi Produk" : "Description"}</span>
+          <span>{isProduct ? "Deskripsi Produk" : isProject ? "Lokasi / Deskripsi" : "Description"}</span>
           <textarea
             rows={2}
-            placeholder={isProduct ? "Deskripsi singkat produk" : "Deskripsi gambar (opsional)"}
+            placeholder={isProduct ? "Deskripsi singkat produk" : isProject ? "Contoh: Perumahan Citra Garden" : "Deskripsi gambar (opsional)"}
             maxLength={MAX_DESCRIPTION_LENGTH}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             disabled={busy}
           />
         </label>
+        {isProject && (
+          <label className="adm-field">
+            <span>Tag (opsional)</span>
+            <input
+              type="text"
+              maxLength={30}
+              placeholder="Contoh: 8 CCTV"
+              value={badge}
+              onChange={(e) => setBadge(e.target.value)}
+              disabled={busy}
+            />
+          </label>
+        )}
         {isProduct && (
           <>
             <div className="adm-prod-row">
@@ -353,20 +455,30 @@ function Slot({ slot, entry, product, onSaved, onCatalogSaved, toast }) {
             </label>
           </>
         )}
-        {(metaDirty || productChanged || isProduct) && (
+        {(metaDirty || productChanged || projectChanged || isCatalogItem) && (
           <div className="adm-info-actions">
             {metaDirty && (
               <button type="submit" className="adm-save-info" disabled={busy}>
-                {isProduct ? "Simpan Produk" : "Simpan Title & Description"}
+                {isProduct ? "Simpan Produk" : isProject ? "Simpan Proyek" : "Simpan Title & Description"}
               </button>
             )}
-            {productChanged && (
-              <button type="button" className="adm-reset-info" onClick={resetProductInfo} disabled={busy}>
+            {(productChanged || projectChanged) && (
+              <button
+                type="button"
+                className="adm-reset-info"
+                onClick={isProduct ? resetProductInfo : resetProjectInfo}
+                disabled={busy}
+              >
                 Reset Info
               </button>
             )}
-            {isProduct && (
-              <button type="button" className="adm-del-btn" onClick={deleteProduct} disabled={busy}>
+            {isCatalogItem && (
+              <button
+                type="button"
+                className="adm-del-btn"
+                onClick={isProduct ? deleteProduct : deleteProject}
+                disabled={busy}
+              >
                 Hapus
               </button>
             )}
@@ -1090,6 +1202,183 @@ function AddProductCard({ onCatalogSaved, onImagesSaved, toast }) {
   );
 }
 
+function AddProjectCard({ onCatalogSaved, onImagesSaved, toast }) {
+  const [title, setTitle] = useState("");
+  const [place, setPlace] = useState("");
+  const [tag, setTag] = useState("");
+  const [file, setFile] = useState(null);
+  const [preview, setPreview] = useState("");
+  const [imageUrl, setImageUrl] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const fileRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (preview) URL.revokeObjectURL(preview);
+    };
+  }, [preview]);
+
+  const pickFile = async (picked) => {
+    if (!picked) return;
+    setErr("");
+    const metaErr = validateImageFileMeta(picked);
+    if (metaErr) {
+      setErr(metaErr);
+      return toast(metaErr, true);
+    }
+    const dimErr = await checkImageDimensions(picked);
+    if (dimErr) {
+      setErr(dimErr);
+      return toast(dimErr, true);
+    }
+    if (preview) URL.revokeObjectURL(preview);
+    setFile(picked);
+    setPreview(URL.createObjectURL(picked));
+    setImageUrl("");
+  };
+
+  const clearImage = () => {
+    if (preview) URL.revokeObjectURL(preview);
+    setFile(null);
+    setPreview("");
+    setImageUrl("");
+    if (fileRef.current) fileRef.current.value = "";
+  };
+
+  const add = async (e) => {
+    e.preventDefault();
+    setErr("");
+    const cleanTitle = title.trim();
+    const cleanPlace = place.trim();
+    const cleanTag = tag.trim();
+    const cleanUrl = imageUrl.trim();
+
+    if (!cleanTitle) return setErr("Judul proyek wajib diisi.");
+    if (!cleanPlace) return setErr("Lokasi / deskripsi proyek wajib diisi.");
+    if (!file && cleanUrl && !/^https?:\/\//i.test(cleanUrl)) {
+      return setErr("URL gambar harus diawali http:// atau https://");
+    }
+
+    setBusy(true);
+    const r = await fetch("/api/admin/catalog", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        type: "project_add",
+        title: cleanTitle,
+        place: cleanPlace,
+        tag: cleanTag,
+      }),
+    });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      setBusy(false);
+      setErr(data.error || "Gagal menambah proyek");
+      return toast(data.error || "Gagal menambah proyek", true);
+    }
+
+    const newProject = data?.projects?.[0];
+    if (newProject && file) {
+      const fd = new FormData();
+      fd.append("key", `project.${newProject.id}`);
+      fd.append("file", file);
+      const upRes = await fetch("/api/admin/upload", { method: "POST", body: fd });
+      const upData = await upRes.json().catch(() => ({}));
+      if (upRes.ok) onImagesSaved(upData);
+      else toast(upData.error || "Proyek ditambah, tetapi upload gambar gagal", true);
+    } else if (newProject && cleanUrl) {
+      const imgRes = await fetch("/api/admin/images", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ key: `project.${newProject.id}`, url: cleanUrl }),
+      });
+      const imgData = await imgRes.json().catch(() => ({}));
+      if (imgRes.ok) onImagesSaved(imgData);
+      else toast(imgData.error || "Proyek ditambah, tetapi simpan URL gambar gagal", true);
+    }
+
+    setBusy(false);
+    setTitle("");
+    setPlace("");
+    setTag("");
+    clearImage();
+    onCatalogSaved(data);
+    toast(`Proyek ${cleanTitle} ditambahkan`);
+  };
+
+  const resetProjects = async () => {
+    setBusy(true);
+    const r = await fetch("/api/admin/catalog", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ type: "project_reset" }),
+    });
+    const data = await r.json().catch(() => ({}));
+    setBusy(false);
+    if (!r.ok) return toast(data.error || "Gagal mereset proyek", true);
+    onCatalogSaved(data);
+    toast("Daftar proyek dikembalikan ke default");
+  };
+
+  return (
+    <form className="adm-testi-card adm-prod-new" onSubmit={add}>
+      <div className="adm-tier-head">
+        <b>Tambah Proyek Baru</b>
+        <button type="button" className="adm-reset-info" onClick={resetProjects} disabled={busy}>
+          Reset Proyek Default
+        </button>
+      </div>
+      <div className="adm-testi-inputs">
+        <input type="text" placeholder="Judul proyek (mis. Toko Elektronik)" maxLength={MAX_TITLE_LENGTH} value={title} onChange={(e) => setTitle(e.target.value)} disabled={busy} />
+        <input type="text" placeholder="Tag (mis. 8 CCTV / Lab 20 PC)" maxLength={30} value={tag} onChange={(e) => setTag(e.target.value)} disabled={busy} />
+      </div>
+      <textarea rows={2} placeholder="Lokasi / deskripsi proyek (maks 200 karakter)" maxLength={200} value={place} onChange={(e) => setPlace(e.target.value)} disabled={busy} />
+      <div className="adm-prod-img-row">
+        {(preview || imageUrl.trim()) && (
+          <img
+            src={preview || imageUrl.trim()}
+            alt="Preview proyek"
+            className="adm-prod-preview"
+          />
+        )}
+        <button type="button" className="adm-reset-info" onClick={() => fileRef.current?.click()} disabled={busy}>
+          <Icon name="upload" /> {file ? "Ganti File Gambar" : "Upload Gambar"}
+        </button>
+        <input
+          type="url"
+          placeholder="Atau tempel URL gambar (https://...)"
+          value={imageUrl}
+          onChange={(e) => {
+            if (file) clearImage();
+            setImageUrl(e.target.value);
+          }}
+          disabled={busy}
+        />
+        {(file || imageUrl) && (
+          <button type="button" className="adm-del-btn" onClick={clearImage} disabled={busy}>
+            Hapus Gambar
+          </button>
+        )}
+        <input
+          ref={fileRef}
+          type="file"
+          accept={ALLOWED_ACCEPT}
+          hidden
+          onChange={(e) => {
+            pickFile(e.target.files[0]);
+            e.target.value = "";
+          }}
+        />
+      </div>
+      {err && <p className="adm-slot-err">{err}</p>}
+      <div className="adm-tier-actions">
+        <button type="submit" className="adm-save-info" disabled={busy}>+ Tambah Proyek</button>
+      </div>
+    </form>
+  );
+}
+
 export default function AdminDashboard({ slots, initial, initialCatalog, defaultPw }) {
   const [entries, setEntries] = useState(initial);
   const [catalog, setCatalog] = useState(initialCatalog);
@@ -1102,6 +1391,10 @@ export default function AdminDashboard({ slots, initial, initialCatalog, default
   const productMap = useMemo(
     () => Object.fromEntries((catalog?.products || []).map((p) => [`product.${p.id}`, p])),
     [catalog?.products]
+  );
+  const projectItemMap = useMemo(
+    () => Object.fromEntries((catalog?.projects || []).map((p) => [`project.${p.id}`, p])),
+    [catalog?.projects]
   );
 
   const toast = (text, error) => {
@@ -1173,12 +1466,18 @@ export default function AdminDashboard({ slots, initial, initialCatalog, default
                     const key = `product.${p.id}`;
                     return IMAGE_SLOT_MAP[key] || { key, group: "Produk", label: p.name, url: "" };
                   })
-                : slots.filter((s) => s.group === g);
+                : g === "Proyek"
+                  ? (catalog?.projects || []).map((p) => {
+                      const key = `project.${p.id}`;
+                      return IMAGE_SLOT_MAP[key] || { key, group: "Proyek", label: p.title, url: "" };
+                    })
+                  : slots.filter((s) => s.group === g);
 
             return (
               <section key={g} className="adm-group">
                 <h2>{g}</h2>
                 {g === "Produk" && <AddProductCard onCatalogSaved={setCatalog} onImagesSaved={setEntries} toast={toast} />}
+                {g === "Proyek" && <AddProjectCard onCatalogSaved={setCatalog} onImagesSaved={setEntries} toast={toast} />}
                 <div className="adm-grid">
                   {list.map((s) => (
                     <Slot
@@ -1186,6 +1485,7 @@ export default function AdminDashboard({ slots, initial, initialCatalog, default
                       slot={s}
                       entry={entries[s.key]}
                       product={productMap[s.key]}
+                      project={projectItemMap[s.key]}
                       onSaved={setEntries}
                       onCatalogSaved={setCatalog}
                       toast={toast}

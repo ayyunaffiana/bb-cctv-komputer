@@ -3,14 +3,18 @@ import { revalidatePath } from "next/cache";
 import { isAdmin } from "@/lib/auth";
 import {
   addProductCatalog,
+  addProjectCatalog,
   addTestimonialCatalog,
   deleteProductCatalog,
+  deleteProjectCatalog,
   deleteTestimonialCatalog,
   getCatalog,
   resetProductsCatalog,
+  resetProjectsCatalog,
   resetTestimonialsCatalog,
   updateCctvCalcCatalog,
   updateProductCatalog,
+  updateProjectCatalog,
   updateTestimonialCatalog,
   updateTierCatalog,
 } from "@/lib/catalog";
@@ -39,6 +43,17 @@ export async function PUT(req) {
       catalog = await deleteProductCatalog(body.id);
     } else if (body.type === "product_reset") {
       catalog = await resetProductsCatalog();
+    } else if (body.type === "project_add") {
+      catalog = await addProjectCatalog(body);
+    } else if (body.type === "project") {
+      catalog = await updateProjectCatalog(
+        body.id,
+        body.reset ? null : { title: body.title, place: body.place, tag: body.tag }
+      );
+    } else if (body.type === "project_delete") {
+      catalog = await deleteProjectCatalog(body.id);
+    } else if (body.type === "project_reset") {
+      catalog = await resetProjectsCatalog();
     } else if (body.type === "tier") {
       catalog = await updateTierCatalog(
         body.category,

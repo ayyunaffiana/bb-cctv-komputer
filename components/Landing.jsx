@@ -2,17 +2,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Icon from "./Icon";
 import { HeroCamera, LiveModal, Logo } from "./Hero";
-import { fmt, waLink, PRODUCTS, SERVICES, SVG, FEEDS, SPACES, PROJECTS, TIERS, DEFAULT_CCTV_CALC, TESTI, FAQ, BRANDS } from "@/lib/data";
+import { fmt, waLink, PRODUCT_CATS, PRODUCTS, SERVICES, SVG, FEEDS, SPACES, PROJECTS, TIERS, DEFAULT_CCTV_CALC, TESTI, FAQ, BRANDS } from "@/lib/data";
 
 const bg = url => (url ? { backgroundImage: `url("${url}")` } : undefined);
 const pct = (v, min, max) => ({ "--p": ((v - min) / (max - min)) * 100 + "%" });
 const WORDS = ["Rumah & Toko", "Kantor & Gudang", "Sekolah & Masjid", "Pantau dari HP"];
 
+const CAT_ICON = { komputer: "pc", jaringan: "wifi", printer: "printer", runningtext: "ledtext", "jam-masjid": "masjid" };
+
 function ProductMedia({ p, images }) {
   const url = images[`product.${p.id}`];
   if (url) return <img src={url} alt={p.name} loading="lazy" />;
   if (SVG[p.id]) return <span style={{ display: "contents" }} dangerouslySetInnerHTML={{ __html: SVG[p.id] }} />;
-  return <Icon name={p.cat === "komputer" ? "pc" : p.cat === "jaringan" ? "wifi" : "cctv"} />;
+  return <Icon name={CAT_ICON[p.cat] || "cctv"} />;
 }
 
 function Counter({ end }) {
@@ -48,12 +50,12 @@ export default function Landing({ images, imageEntries, catalog }) {
   );
   const projects = useMemo(
     () =>
-      PROJECTS.map((p, i) => ({
+      (catalog?.projects || PROJECTS.map((p, i) => ({ id: String(i + 1), ...p }))).map((p) => ({
         ...p,
-        title: imageEntries?.[`project.${i + 1}`]?.title || p.title,
-        place: imageEntries?.[`project.${i + 1}`]?.description || p.place,
+        title: p.title || imageEntries?.[`project.${p.id}`]?.title || "",
+        place: p.place || imageEntries?.[`project.${p.id}`]?.description || "",
       })),
-    [imageEntries]
+    [catalog?.projects, imageEntries]
   );
   /* ---------- global UI state ---------- */
   const [toastMsg, setToastMsg] = useState(""); const toastT = useRef();
@@ -326,7 +328,7 @@ export default function Landing({ images, imageEntries, catalog }) {
             <div className="section-head reveal">
               <div><p className="eyebrow small">PRODUK KAMI</p><h2 className="serif">Jelajahi Produk Keamanan &amp; Komputer</h2></div>
               <div className="tabs">
-                {[["all", "Semua"], ["cctv", "CCTV & Keamanan"], ["komputer", "Komputer & Laptop"], ["jaringan", "Jaringan & Aksesoris"]].map(([f, l]) =>
+                {[["all", "Semua"], ...PRODUCT_CATS].map(([f, l]) =>
                   <button key={f} className={`tab ${filter === f ? "active" : ""}`} onClick={() => setFilter(f)}>{l}</button>)}
               </div>
             </div>
@@ -453,8 +455,8 @@ export default function Landing({ images, imageEntries, catalog }) {
             </div>
             <div className="proj-cards">
               {projects.map((p, i) => (
-                <article key={p.title + i} className={`proj reveal ${i ? `delay-${i}` : ""}`}>
-                  <div className="proj-img" style={bg(images[`project.${i + 1}`])}><span className="tag">{p.tag}</span></div>
+                <article key={p.id || p.title + i} className={`proj reveal ${i ? `delay-${i % 4}` : ""}`}>
+                  <div className="proj-img" style={bg(images[`project.${p.id}`])}><span className="tag">{p.tag}</span></div>
                   <div className="proj-body"><div><h4>{p.title}</h4><p>{p.place}</p></div><i>→</i></div>
                 </article>
               ))}
