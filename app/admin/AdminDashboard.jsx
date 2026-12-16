@@ -901,14 +901,51 @@ function CctvCalcManager({ cctvCalc, onCatalogSaved, toast }) {
   );
 }
 
-function AddProductCard({ onCatalogSaved, toast }) {
+function AddProductCard({ onCatalogSaved, onImagesSaved, toast }) {
   const [name, setName] = useState("");
   const [desc, setDesc] = useState("");
   const [price, setPrice] = useState("");
   const [cat, setCat] = useState("cctv");
   const [badge, setBadge] = useState("");
+  const [file, setFile] = useState(null);
+  const [preview, setPreview] = useState("");
+  const [imageUrl, setImageUrl] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const fileRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (preview) URL.revokeObjectURL(preview);
+    };
+  }, [preview]);
+
+  const pickFile = async (picked) => {
+    if (!picked) return;
+    setErr("");
+    const metaErr = validateImageFileMeta(picked);
+    if (metaErr) {
+      setErr(metaErr);
+      return toast(metaErr, true);
+    }
+    const dimErr = await checkImageDimensions(picked);
+    if (dimErr) {
+      setErr(dimErr);
+      return toast(dimErr, true);
+    }
+    if (preview) URL.revokeObjectURL(preview);
+    setFile(picked);
+    setPreview(URL.createObjectURL(picked));
+    setImageUrl("");
+  };
+
+  const clearImage = () => {
+    if (preview) URL.revokeObjectURL(preview);
+    setFile(null);
+    setPreview("");
+    setImageUrl("");
+    if (fileRef.current) fileRef.current.value = "";
+  };
 
   const add = async (e) => {
     e.preventDefault();
@@ -916,10 +953,14 @@ function AddProductCard({ onCatalogSaved, toast }) {
     const cleanName = name.trim();
     const cleanDesc = desc.trim();
     const numPrice = Number(price);
+    const cleanUrl = imageUrl.trim();
 
     if (!cleanName) return setErr("Title produk wajib diisi.");
     if (!cleanDesc) return setErr("Deskripsi produk wajib diisi.");
     if (price === "" || !Number.isFinite(numPrice) || numPrice < 0) return setErr("Harga produk wajib berupa angka >= 0.");
+    if (!file && cleanUrl && !/^https?:\/\//i.test(cleanUrl)) {
+      return setErr("URL gambar harus diawali http:// atau https://");
+    }
 
     setBusy(true);
     const r = await fetch("/api/admin/catalog", {
@@ -935,15 +976,38 @@ function AddProductCard({ onCatalogSaved, toast }) {
       }),
     });
     const data = await r.json().catch(() => ({}));
-    setBusy(false);
     if (!r.ok) {
+      setBusy(false);
       setErr(data.error || "Gagal menambah produk");
       return toast(data.error || "Gagal menambah produk", true);
     }
+
+    const newProduct = data?.products?.[0];
+    if (newProduct && file) {
+      const fd = new FormData();
+      fd.append("key", `product.${newProduct.id}`);
+      fd.append("file", file);
+      const upRes = await fetch("/api/admin/upload", { method: "POST", body: fd });
+      const upData = await upRes.json().catch(() => ({}));
+      if (upRes.ok) onImagesSaved(upData);
+      else toast(upData.error || "Produk ditambah, tetapi upload gambar gagal", true);
+    } else if (newProduct && cleanUrl) {
+      const imgRes = await fetch("/api/admin/images", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ key: `product.${newProduct.id}`, url: cleanUrl }),
+      });
+      const imgData = await imgRes.json().catch(() => ({}));
+      if (imgRes.ok) onImagesSaved(imgData);
+      else toast(imgData.error || "Produk ditambah, tetapi simpan URL gambar gagal", true);
+    }
+
+    setBusy(false);
     setName("");
     setDesc("");
     setPrice("");
     setBadge("");
+    clearImage();
     onCatalogSaved(data);
     toast(`Produk ${cleanName} ditambahkan`);
   };
@@ -981,6 +1045,43 @@ function AddProductCard({ onCatalogSaved, toast }) {
         <input type="text" placeholder="Badge (opsional)" maxLength={24} value={badge} onChange={(e) => setBadge(e.target.value)} disabled={busy} />
       </div>
       <textarea rows={2} placeholder="Deskripsi produk (maks 300 karakter)" maxLength={MAX_DESCRIPTION_LENGTH} value={desc} onChange={(e) => setDesc(e.target.value)} disabled={busy} />
+      <div className="adm-prod-img-row">
+        {(preview || imageUrl.trim()) && (
+          <img
+            src={preview || imageUrl.trim()}
+            alt="Preview produk"
+            className="adm-prod-preview"
+          />
+        )}
+        <button type="button" className="adm-reset-info" onClick={() => fileRef.current?.click()} disabled={busy}>
+          <Icon name="upload" /> {file ? "Ganti File Gambar" : "Upload Gambar"}
+        </button>
+        <input
+          type="url"
+          placeholder="Atau tempel URL gambar (https://...)"
+          value={imageUrl}
+          onChange={(e) => {
+            if (file) clearImage();
+            setImageUrl(e.target.value);
+          }}
+          disabled={busy}
+        />
+        {(file || imageUrl) && (
+          <button type="button" className="adm-del-btn" onClick={clearImage} disabled={busy}>
+            Hapus Gambar
+          </button>
+        )}
+        <input
+          ref={fileRef}
+          type="file"
+          accept={ALLOWED_ACCEPT}
+          hidden
+          onChange={(e) => {
+            pickFile(e.target.files[0]);
+            e.target.value = "";
+          }}
+        />
+      </div>
       {err && <p className="adm-slot-err">{err}</p>}
       <div className="adm-tier-actions">
         <button type="submit" className="adm-save-info" disabled={busy}>+ Tambah Produk</button>
@@ -1077,7 +1178,7 @@ export default function AdminDashboard({ slots, initial, initialCatalog, default
             return (
               <section key={g} className="adm-group">
                 <h2>{g}</h2>
-                {g === "Produk" && <AddProductCard onCatalogSaved={setCatalog} toast={toast} />}
+                {g === "Produk" && <AddProductCard onCatalogSaved={setCatalog} onImagesSaved={setEntries} toast={toast} />}
                 <div className="adm-grid">
                   {list.map((s) => (
                     <Slot

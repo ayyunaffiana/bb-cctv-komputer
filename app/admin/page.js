@@ -10,7 +10,7 @@ export const metadata = { title: "Admin — BB CCTV & Komputer", robots: { index
 
 export default async function AdminPage() {
   if (!(await isAdmin())) return <LoginForm defaultPw={usingDefaultPassword()} disabled={adminDisabled()} />;
-  const [entries, catalog] = await Promise.all([getImageEntries(), getCatalog()]);
+  const [entries, catalog] = await Promise.all([getImageEntries(true), getCatalog(true)]);
   return (
     <AdminDashboard
       slots={IMAGE_SLOTS}
