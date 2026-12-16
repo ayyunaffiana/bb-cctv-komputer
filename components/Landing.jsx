@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Icon from "./Icon";
 import { HeroCamera, LiveModal, Logo } from "./Hero";
-import { fmt, waLink, PRODUCTS, SERVICES, SVG, FEEDS, SPACES, PROJECTS, TIERS, CAM_PRICE, TESTI, FAQ, BRANDS } from "@/lib/data";
+import { fmt, waLink, PRODUCTS, SERVICES, SVG, FEEDS, SPACES, PROJECTS, TIERS, DEFAULT_CCTV_CALC, TESTI, FAQ, BRANDS } from "@/lib/data";
 
 const bg = url => (url ? { backgroundImage: `url("${url}")` } : undefined);
 const pct = (v, min, max) => ({ "--p": ((v - min) / (max - min)) * 100 + "%" });
@@ -31,7 +31,11 @@ function Counter({ end }) {
   return <b ref={ref}>{v.toLocaleString("id-ID")}</b>;
 }
 
-export default function Landing({ images }) {
+export default function Landing({ images, catalog }) {
+  const products = catalog?.products || PRODUCTS;
+  const tiersMap = catalog?.tiers || TIERS;
+  const testimonials = catalog?.testimonials || TESTI;
+  const cctvCalc = catalog?.cctvCalc || DEFAULT_CCTV_CALC;
   /* ---------- global UI state ---------- */
   const [toastMsg, setToastMsg] = useState(""); const toastT = useRef();
   const toast = useCallback(m => { setToastMsg(m); clearTimeout(toastT.current); toastT.current = setTimeout(() => setToastMsg(""), 2400); }, []);
@@ -95,8 +99,8 @@ export default function Landing({ images }) {
   const [query, setQuery] = useState("");
   const list = useMemo(() => {
     const q = query.toLowerCase().trim();
-    return PRODUCTS.filter(p => (filter === "all" || p.cat === filter) && (!q || `${p.name} ${p.desc} ${p.cat}`.toLowerCase().includes(q)));
-  }, [filter, query]);
+    return products.filter(p => (filter === "all" || p.cat === filter) && (!q || `${p.name} ${p.desc} ${p.cat}`.toLowerCase().includes(q)));
+  }, [filter, query, products]);
 
   /* ---------- cart ---------- */
   const [cart, setCart] = useState({});
@@ -111,7 +115,7 @@ export default function Landing({ images }) {
     toast(`${p.name} ditambahkan ke keranjang`);
   };
   const changeQty = (id, d) => updateCart(c => { c[id] = (c[id] || 0) + d; if (c[id] <= 0) delete c[id]; return c; });
-  const cartItems = Object.entries(cart).map(([id, q]) => ({ p: PRODUCTS.find(x => x.id === id), q })).filter(x => x.p);
+  const cartItems = Object.entries(cart).map(([id, q]) => ({ p: products.find(x => x.id === id), q })).filter(x => x.p);
   const cartCount = cartItems.reduce((s, x) => s + x.q, 0);
   const cartTotal = cartItems.reduce((s, x) => s + x.q * x.p.price, 0);
   const checkout = () => {
@@ -129,23 +133,34 @@ export default function Landing({ images }) {
   /* ---------- PC builder ---------- */
   const [use, setUse] = useState("office");
   const [budget, setBudget] = useState(6000000);
-  const tiers = TIERS[use];
-  const spec = (tiers.find(t => budget <= t.max) || tiers[tiers.length - 1]).parts;
+  const tiers = tiersMap[use];
+  const spec = (tiers.find(t => t.max == null || budget <= t.max) || tiers[tiers.length - 1]).parts;
   const specTotal = spec.reduce((s, p) => s + p[2], 0);
   const USE_LABEL = { office: "Kantor", desain: "Desain", gaming: "Gaming" };
 
   /* ---------- CCTV calculator ---------- */
-  const [cam, setCam] = useState({ n: 4, res: 2, type: "analog", days: 14, monitor: false, ups: false });
+  const [cam, setCam] = useState({ n: 4, res: 2, type: "analog", brand: "auto", days: 14, monitor: false, ups: false });
   const calc = useMemo(() => {
-    const { n, res, type, days } = cam;
+    const { n, res, type, brand, days } = cam;
+    const brandInfo = cctvCalc.brands.find((b) => b.key === brand) || cctvCalc.brands[0];
     const ch = n <= 4 ? 4 : n <= 8 ? 8 : n <= 16 ? 16 : 32;
-    const recorder = type === "wifi" ? 0 : { 4: 750000, 8: 1150000, 16: 2100000, 32: 3900000 }[ch] * (type === "ip" ? 1.3 : 1);
+    const recorder = type === "wifi" ? 0 : cctvCalc.recorder[ch] * (type === "ip" ? cctvCalc.ipRecorderMultiplier : 1);
     const needTB = Math.max(1, Math.ceil((n * { 2: 20, 4: 35, 8: 65 }[res] * days) / 1000));
-    const hdd = type === "wifi" ? n * 95000 : needTB * 650000;
-    const total = CAM_PRICE[type][res] * n + recorder + hdd + n * (type === "wifi" ? 50000 : 150000) + n * 150000 + 200000 + (cam.monitor ? 1250000 : 0) + (cam.ups ? 850000 : 0);
-    const note = type === "wifi" ? "Termasuk MicroSD 128GB per kamera" : `Termasuk ${ch}CH recorder + HDD ${needTB}TB`;
-    return { total, needTB, note };
-  }, [cam]);
+    const hdd = type === "wifi" ? n * cctvCalc.microSdPerCam : needTB * cctvCalc.hddPerTB;
+    const hardware = Math.round((cctvCalc.camPrice[type][res] * n + recorder) * brandInfo.factor);
+    const cableCost = n * (type === "wifi" ? cctvCalc.cableWifiPerCam : cctvCalc.cablePerCam);
+    const total =
+      hardware +
+      hdd +
+      cableCost +
+      n * cctvCalc.installPerCam +
+      cctvCalc.setupFee +
+      (cam.monitor ? cctvCalc.monitorPrice : 0) +
+      (cam.ups ? cctvCalc.upsPrice : 0);
+    const brandLabel = brand === "auto" ? "Rekomendasi Teknisi" : brandInfo.label;
+    const note = `Merk ${brandLabel} • ` + (type === "wifi" ? "Termasuk MicroSD 128GB per kamera" : `Termasuk ${ch}CH recorder + HDD ${needTB}TB`);
+    return { total, needTB, note, brandLabel };
+  }, [cam, cctvCalc]);
 
   /* ---------- testimonials ---------- */
   const [ti, setTi] = useState(0);
@@ -157,7 +172,7 @@ export default function Landing({ images }) {
     const r = () => { setPerView(innerWidth <= 640 ? 1 : innerWidth <= 960 ? 2 : 3); setCardW(trackRef.current?.children[0]?.offsetWidth || 0); };
     r(); addEventListener("resize", r); return () => removeEventListener("resize", r);
   }, []);
-  const maxT = TESTI.length - perView;
+  const maxT = Math.max(0, testimonials.length - perView);
   const goT = useCallback(i => setTi(((i % (maxT + 1)) + maxT + 1) % (maxT + 1)), [maxT]);
   useEffect(() => { if (tPaused) return; const t = setInterval(() => setTi(x => (x + 1) % (maxT + 1)), 5000); return () => clearInterval(t); }, [tPaused, maxT]);
 
@@ -384,6 +399,8 @@ export default function Landing({ images }) {
                 <div className="seg small">{[[2, "2MP HD"], [4, "4MP 2K"], [8, "8MP 4K"]].map(([r, l]) => <button key={r} className={cam.res === r ? "active" : ""} onClick={() => setCam(c => ({ ...c, res: r }))}>{l}</button>)}</div></div>
               <div className="calc-row"><label>Tipe Kamera</label>
                 <div className="seg small">{[["analog", "Analog"], ["ip", "IP Cam"], ["wifi", "WiFi"]].map(([t, l]) => <button key={t} className={cam.type === t ? "active" : ""} onClick={() => setCam(c => ({ ...c, type: t }))}>{l}</button>)}</div></div>
+              <div className="calc-row"><label>Merk CCTV</label>
+                <div className="seg small brands">{cctvCalc.brands.map((b) => <button key={b.key} className={cam.brand === b.key ? "active" : ""} onClick={() => setCam(c => ({ ...c, brand: b.key }))}>{b.label}</button>)}</div></div>
               <div className="calc-row"><label>Penyimpanan Rekaman <b>{cam.days} hari</b></label>
                 <input type="range" min={7} max={60} value={cam.days} style={pct(cam.days, 7, 60)} onChange={e => setCam(c => ({ ...c, days: +e.target.value }))} /></div>
               <div className="calc-row toggles">
@@ -392,7 +409,7 @@ export default function Landing({ images }) {
               </div>
               <div className="calc-result">
                 <div><small>Estimasi Biaya</small><b>{fmt(calc.total)}</b><span className="muted-sm">{calc.note}</span></div>
-                <button className="btn btn-primary" onClick={() => prefill("Pasang CCTV Baru", `Paket CCTV: ${cam.n} kamera ${cam.res}MP (${cam.type.toUpperCase()}), simpan ${cam.days} hari, HDD ${calc.needTB}TB.${cam.monitor ? " + Monitor" : ""}${cam.ups ? " + UPS" : ""}\nEstimasi kalkulator: ${fmt(calc.total)}`)}>Ajukan Penawaran →</button>
+                <button className="btn btn-primary" onClick={() => prefill("Pasang CCTV Baru", `Paket CCTV: ${cam.n} kamera ${cam.res}MP (${cam.type.toUpperCase()}), merk ${calc.brandLabel}, simpan ${cam.days} hari, HDD ${calc.needTB}TB.${cam.monitor ? " + Monitor" : ""}${cam.ups ? " + UPS" : ""}\nEstimasi kalkulator: ${fmt(calc.total)}`)}>Ajukan Penawaran →</button>
               </div>
             </div>
           </div>
@@ -428,8 +445,8 @@ export default function Landing({ images }) {
             </div>
             <div className="testi-viewport" onMouseEnter={() => setTPaused(true)} onMouseLeave={() => setTPaused(false)}>
               <div className="testi-track" ref={trackRef} style={{ transform: `translateX(-${ti * (cardW + 18)}px)` }}>
-                {TESTI.map(t => (
-                  <div className="t-card" key={t.n}><q>{t.q}</q>
+                {testimonials.map(t => (
+                  <div className="t-card" key={t.id || t.n}><q>{t.q}</q>
                     <div className="t-who"><span className="avatar" style={{ background: t.c }}>{t.n.split(" ").map(w => w[0]).slice(0, 2).join("")}</span><div><b>{t.n}</b><small>{t.r}</small></div><span className="stars">★★★★★</span></div>
                   </div>
                 ))}

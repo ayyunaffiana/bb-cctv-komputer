@@ -42,6 +42,52 @@
 .adm-link input{flex:1;min-width:0;padding:7px 10px;border:1.5px solid var(--line);border-radius:8px;font:inherit;font-size:.78rem;outline:none}
 .adm-link input:focus{border-color:var(--primary)}
 .adm-link button{padding:7px 12px;border-radius:8px;background:var(--primary);color:#fff;font-size:.75rem;font-weight:600}
+.adm-rules{margin-top:4px;font-size:.8rem;color:var(--muted)}
+.adm-fields{display:grid;gap:6px;margin-bottom:8px}
+.adm-field{display:grid;gap:2px}
+.adm-field span{font-size:.7rem;font-weight:600;color:var(--muted)}
+.adm-field input,.adm-field textarea{width:100%;padding:6px 9px;border:1.5px solid var(--line);border-radius:8px;font:inherit;font-size:.76rem;outline:none;resize:vertical;background:#fff}
+.adm-field input:focus,.adm-field textarea:focus{border-color:var(--primary)}
+.adm-save-info{padding:6px 10px;border-radius:8px;background:var(--primary);color:#fff;font-size:.74rem;font-weight:600;border:none;cursor:pointer}
+.adm-save-info:disabled{opacity:.5;cursor:not-allowed}
+.adm-info-actions{display:flex;gap:6px}
+.adm-info-actions .adm-save-info{flex:1}
+.adm-reset-info{padding:6px 10px;border-radius:8px;background:#fff;color:var(--ink);font-size:.74rem;font-weight:600;border:1px solid var(--line);cursor:pointer}
+.adm-reset-info:hover:not(:disabled){border-color:var(--primary);color:var(--primary)}
+.adm-reset-info:disabled{opacity:.5;cursor:not-allowed}
+.adm-tiers{display:grid;gap:16px}
+.adm-tier{background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:16px;display:grid;gap:12px}
+.adm-tier-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.adm-tier-head span{font-size:.86rem;color:var(--muted)}
+.adm-tier-head span b{color:var(--primary)}
+.adm-tier-list{display:grid;gap:8px}
+.adm-tier-row{display:grid;grid-template-columns:1fr 1.6fr 140px;gap:8px}
+.adm-tier-row input{padding:7px 10px;border:1.5px solid var(--line);border-radius:8px;font:inherit;font-size:.8rem;outline:none}
+.adm-tier-row input:focus{border-color:var(--primary)}
+.adm-tier-actions{display:flex;gap:8px;justify-content:flex-end}
+.adm-testi-wrap{display:grid;gap:16px}
+.adm-testi-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px}
+.adm-testi-card{background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:14px;display:grid;gap:10px;min-width:0;box-sizing:border-box}
+.adm-testi-card textarea{width:100%;min-width:0;box-sizing:border-box;padding:7px 10px;border:1.5px solid var(--line);border-radius:8px;font:inherit;font-size:.8rem;outline:none;resize:vertical}
+.adm-testi-card textarea:focus{border-color:var(--primary)}
+.adm-testi-top{display:flex;gap:8px;align-items:flex-start;min-width:0}
+.adm-avatar{width:36px;height:36px;border-radius:50%;color:#fff;font-weight:700;font-size:.78rem;display:grid;place-items:center;flex-shrink:0;margin-top:2px}
+.adm-testi-inputs{flex:1;min-width:0;display:grid;grid-template-columns:1fr;gap:6px}
+.adm-testi-new .adm-testi-inputs{grid-template-columns:1fr 1fr}
+.adm-testi-inputs input,.adm-color-select{width:100%;min-width:0;box-sizing:border-box;padding:7px 9px;border:1.5px solid var(--line);border-radius:8px;font:inherit;font-size:.78rem;outline:none;background:#fff}
+.adm-color-select{width:auto;flex-shrink:0}
+.adm-testi-inputs input:focus,.adm-color-select:focus{border-color:var(--primary)}
+.adm-del-btn{padding:6px 10px;border-radius:8px;background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;font-size:.74rem;font-weight:600;cursor:pointer}
+.adm-del-btn:hover:not(:disabled){background:#fee2e2}
+.adm-del-btn:disabled{opacity:.5;cursor:not-allowed}
+.adm-calc-wrap{display:grid;gap:16px}
+.adm-calc-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.adm-calc-box{background:var(--bg);border-radius:10px;padding:12px;display:grid;gap:8px}
+.adm-calc-box b{font-size:.86rem}
+.adm-calc-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+.adm-calc-fields{display:grid;gap:8px}
+@media (max-width:640px){.adm-tier-row,.adm-testi-inputs,.adm-calc-grid{grid-template-columns:1fr}}
+.adm-slot-err{margin:0 0 8px;padding:6px 8px;border-radius:8px;background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;font-size:.74rem;line-height:1.35}
 .adm-login{min-height:100vh;display:grid;place-items:center;background:linear-gradient(135deg,#0b1d45,#1a6fd6 60%,#22b5ee);padding:20px}
 .adm-card{background:#fff;border-radius:20px;padding:34px;width:min(400px,100%);display:grid;gap:14px;box-shadow:var(--shadow-lg)}
 .adm-card h1{font-size:1.6rem}

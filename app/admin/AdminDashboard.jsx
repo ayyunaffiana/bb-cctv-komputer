@@ -1,103 +1,981 @@
 "use client";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Icon from "@/components/Icon";
+import { fmt, PRODUCTS } from "@/lib/data";
+import {
+  ALLOWED_ACCEPT,
+  MAX_DESCRIPTION_LENGTH,
+  MAX_DIMENSION,
+  MAX_FILE_SIZE,
+  MAX_TITLE_LENGTH,
+  MIN_DIMENSION,
+  formatBytes,
+  validateImageFileMeta,
+  validateTitleAndDescription,
+} from "@/lib/imageValidation";
 
-function Slot({ slot, url, onSaved, toast }) {
+const RAKITAN_TAB = "Rekomendasi Rakitan";
+const TESTI_TAB = "Testimoni";
+const CALC_TAB = "Kalkulator CCTV";
+const AVATAR_COLORS = [
+  ["#f97316", "Oranye"],
+  ["#0ea5e9", "Biru"],
+  ["#22c55e", "Hijau"],
+  ["#a855f7", "Ungu"],
+  ["#ef4444", "Merah"],
+  ["#eab308", "Kuning"],
+];
+const TIER_CATS = [
+  { key: "office", label: "Kantor" },
+  { key: "desain", label: "Desain" },
+  { key: "gaming", label: "Gaming" },
+];
+
+function checkImageDimensions(file) {
+  if (file.type === "image/svg+xml") return Promise.resolve(null);
+  return new Promise((resolve) => {
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const { naturalWidth: w, naturalHeight: h } = img;
+      URL.revokeObjectURL(objectUrl);
+      if (w < MIN_DIMENSION || h < MIN_DIMENSION) {
+        resolve(`Resolusi gambar terlalu kecil (${w}×${h} px). Minimal ${MIN_DIMENSION}×${MIN_DIMENSION} px.`);
+      } else if (w > MAX_DIMENSION || h > MAX_DIMENSION) {
+        resolve(`Resolusi gambar terlalu besar (${w}×${h} px). Maksimal ${MAX_DIMENSION}×${MAX_DIMENSION} px.`);
+      } else {
+        resolve(null);
+      }
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      resolve("File gambar rusak atau tidak dapat dibaca.");
+    };
+    img.src = objectUrl;
+  });
+}
+
+function Slot({ slot, entry, product, onSaved, onCatalogSaved, toast }) {
+  const isProduct = slot.key.startsWith("product.") && product;
+  const defaultProduct = isProduct ? PRODUCTS.find((p) => p.id === product.id) : null;
+
+  const url = entry?.url ?? slot.url;
+  const savedTitle = entry?.title ?? "";
+  const savedDescription = entry?.description ?? "";
+
   const [busy, setBusy] = useState(false);
   const [link, setLink] = useState("");
   const [showLink, setShowLink] = useState(false);
   const [drag, setDrag] = useState(false);
-  const fileRef = useRef(null);
-  const changed = url !== slot.url;
 
-  const handle = async r => {
+  const [title, setTitle] = useState(isProduct ? product.name : savedTitle);
+  const [description, setDescription] = useState(isProduct ? product.desc : savedDescription);
+  const [price, setPrice] = useState(isProduct ? String(product.price) : "");
+
+  const [errorMsg, setErrorMsg] = useState("");
+  const fileRef = useRef(null);
+
+  useEffect(() => {
+    if (isProduct) {
+      setTitle(product.name);
+      setDescription(product.desc);
+      setPrice(String(product.price));
+    } else {
+      setTitle(savedTitle);
+      setDescription(savedDescription);
+    }
+  }, [isProduct, product?.name, product?.desc, product?.price, savedTitle, savedDescription]);
+
+  const imgChanged = url !== slot.url || (!isProduct && (Boolean(savedTitle) || Boolean(savedDescription)));
+  const productChanged =
+    isProduct &&
+    defaultProduct &&
+    (product.name !== defaultProduct.name || product.desc !== defaultProduct.desc || product.price !== defaultProduct.price);
+
+  const metaDirty = isProduct
+    ? title.trim() !== product.name || description.trim() !== product.desc || Number(price) !== product.price
+    : title.trim() !== savedTitle || description.trim() !== savedDescription;
+
+  const fail = (message) => {
+    setErrorMsg(message);
+    toast(message, true);
+  };
+
+  const handle = async (r, successText) => {
     const data = await r.json().catch(() => ({}));
     setBusy(false);
-    if (!r.ok) return toast(data.error || "Gagal menyimpan", true);
-    onSaved(data); toast(`${slot.label} diperbarui`);
+    if (!r.ok) return fail(data.error || "Gagal menyimpan");
+    setErrorMsg("");
+    onSaved(data);
+    toast(successText || `${slot.label} diperbarui`);
   };
-  const upload = async file => {
+
+  const upload = async (file) => {
     if (!file) return;
+    setErrorMsg("");
+
+    const metaErr = validateImageFileMeta(file);
+    if (metaErr) return fail(metaErr);
+
+    if (!isProduct) {
+      const textCheck = validateTitleAndDescription(title, description);
+      if (textCheck.error) return fail(textCheck.error);
+    }
+
     setBusy(true);
-    const fd = new FormData(); fd.append("key", slot.key); fd.append("file", file);
+    const dimErr = await checkImageDimensions(file);
+    if (dimErr) {
+      setBusy(false);
+      return fail(dimErr);
+    }
+
+    const fd = new FormData();
+    fd.append("key", slot.key);
+    fd.append("file", file);
+    if (!isProduct) {
+      fd.append("title", title.trim());
+      fd.append("description", description.trim());
+    }
     handle(await fetch("/api/admin/upload", { method: "POST", body: fd }));
   };
-  const put = async u => {
+
+  const put = async (u, includeMeta = true) => {
+    setErrorMsg("");
+    const payload = { key: slot.key, url: u };
+    if (includeMeta && u !== null && !isProduct) {
+      const textCheck = validateTitleAndDescription(title, description);
+      if (textCheck.error) return fail(textCheck.error);
+      payload.title = textCheck.title;
+      payload.description = textCheck.description;
+    }
     setBusy(true);
-    handle(await fetch("/api/admin/images", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: slot.key, url: u }) }));
+    handle(
+      await fetch("/api/admin/images", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      }),
+      u === null ? `${slot.label} dikembalikan ke default` : `${slot.label} diperbarui`
+    );
+  };
+
+  const saveProductInfo = async (e) => {
+    e.preventDefault();
+    setErrorMsg("");
+    const cleanName = title.trim();
+    const cleanDesc = description.trim();
+    const numPrice = Number(price);
+
+    if (!cleanName) return fail("Title produk wajib diisi.");
+    if (cleanName.length > MAX_TITLE_LENGTH) return fail(`Title maksimal ${MAX_TITLE_LENGTH} karakter.`);
+    if (!cleanDesc) return fail("Deskripsi produk wajib diisi.");
+    if (cleanDesc.length > MAX_DESCRIPTION_LENGTH) return fail(`Deskripsi maksimal ${MAX_DESCRIPTION_LENGTH} karakter.`);
+    if (!Number.isFinite(numPrice) || numPrice < 0) return fail("Harga produk harus berupa angka >= 0.");
+
+    setBusy(true);
+    const r = await fetch("/api/admin/catalog", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        type: "product",
+        id: product.id,
+        name: cleanName,
+        desc: cleanDesc,
+        price: Math.round(numPrice),
+      }),
+    });
+    const data = await r.json().catch(() => ({}));
+    setBusy(false);
+    if (!r.ok) return fail(data.error || "Gagal menyimpan produk");
+    onCatalogSaved(data);
+    toast(`Info produk ${cleanName} diperbarui`);
+  };
+
+  const resetProductInfo = async () => {
+    setBusy(true);
+    const r = await fetch("/api/admin/catalog", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ type: "product", id: product.id, reset: true }),
+    });
+    const data = await r.json().catch(() => ({}));
+    setBusy(false);
+    if (!r.ok) return fail(data.error || "Gagal mereset produk");
+    onCatalogSaved(data);
+    toast(`Info produk ${slot.label} dikembalikan ke default`);
+  };
+
+  const saveMetaOnly = async (e) => {
+    e.preventDefault();
+    if (isProduct) return saveProductInfo(e);
+    await put(undefined, true);
   };
 
   return (
-    <div className={`adm-slot ${drag ? "drag" : ""}`}
-      onDragOver={e => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)}
-      onDrop={e => { e.preventDefault(); setDrag(false); upload(e.dataTransfer.files[0]); }}>
-      <div className="adm-thumb" onClick={() => fileRef.current.click()} title="Klik atau seret gambar ke sini">
-        {url ? <img src={url} alt={slot.label} /> : <span className="adm-empty">Ilustrasi bawaan</span>}
-        {busy && <div className="adm-busy"><i /></div>}
-        <div className="adm-hover"><Icon name="upload" /> Ganti gambar</div>
+    <div
+      className={`adm-slot ${drag ? "drag" : ""}`}
+      onDragOver={(e) => {
+        e.preventDefault();
+        setDrag(true);
+      }}
+      onDragLeave={() => setDrag(false)}
+      onDrop={(e) => {
+        e.preventDefault();
+        setDrag(false);
+        upload(e.dataTransfer.files[0]);
+      }}
+    >
+      <div
+        className="adm-thumb"
+        onClick={() => fileRef.current.click()}
+        title="Klik atau seret gambar ke sini"
+      >
+        {url ? <img src={url} alt={title || slot.label} /> : <span className="adm-empty">Ilustrasi bawaan</span>}
+        {busy && (
+          <div className="adm-busy">
+            <i />
+          </div>
+        )}
+        <div className="adm-hover">
+          <Icon name="upload" /> Ganti gambar
+        </div>
       </div>
+
       <div className="adm-meta">
         <b>{slot.label}</b>
-        <span className={`adm-badge ${changed ? "on" : ""}`}>{changed ? (url?.startsWith("/uploads/") ? "Diupload" : "Diubah") : "Default"}</span>
+        <span className={`adm-badge ${imgChanged || productChanged ? "on" : ""}`}>
+          {imgChanged || productChanged ? "Diubah" : "Default"}
+        </span>
       </div>
+
+      <form className="adm-fields" onSubmit={saveMetaOnly}>
+        <label className="adm-field">
+          <span>{isProduct ? "Title Produk" : "Title"}</span>
+          <input
+            type="text"
+            placeholder={isProduct ? "Nama produk" : "Judul gambar (opsional)"}
+            maxLength={MAX_TITLE_LENGTH}
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            disabled={busy}
+          />
+        </label>
+        <label className="adm-field">
+          <span>{isProduct ? "Deskripsi Produk" : "Description"}</span>
+          <textarea
+            rows={2}
+            placeholder={isProduct ? "Deskripsi singkat produk" : "Deskripsi gambar (opsional)"}
+            maxLength={MAX_DESCRIPTION_LENGTH}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            disabled={busy}
+          />
+        </label>
+        {isProduct && (
+          <label className="adm-field">
+            <span>Harga (Rp)</span>
+            <input
+              type="number"
+              min={0}
+              step={1000}
+              placeholder="Contoh: 285000"
+              value={price}
+              onChange={(e) => setPrice(e.target.value)}
+              disabled={busy}
+            />
+          </label>
+        )}
+        {(metaDirty || productChanged) && (
+          <div className="adm-info-actions">
+            {metaDirty && (
+              <button type="submit" className="adm-save-info" disabled={busy}>
+                {isProduct ? "Simpan Produk" : "Simpan Title & Description"}
+              </button>
+            )}
+            {productChanged && (
+              <button type="button" className="adm-reset-info" onClick={resetProductInfo} disabled={busy}>
+                Reset Info
+              </button>
+            )}
+          </div>
+        )}
+      </form>
+
+      {errorMsg && <p className="adm-slot-err">{errorMsg}</p>}
+
       <div className="adm-actions">
-        <button onClick={() => fileRef.current.click()} disabled={busy}><Icon name="upload" /> Upload</button>
-        <button onClick={() => setShowLink(s => !s)} disabled={busy}><Icon name="link" /> URL</button>
-        <button onClick={() => put(null)} disabled={busy || !changed} title="Kembalikan ke gambar default"><Icon name="reset" /> Reset</button>
+        <button type="button" onClick={() => fileRef.current.click()} disabled={busy}>
+          <Icon name="upload" /> Upload
+        </button>
+        <button type="button" onClick={() => setShowLink((s) => !s)} disabled={busy}>
+          <Icon name="link" /> URL
+        </button>
+        <button
+          type="button"
+          onClick={() => put(null, false)}
+          disabled={busy || !imgChanged}
+          title="Kembalikan gambar ke default"
+        >
+          <Icon name="reset" /> Reset
+        </button>
       </div>
+
       {showLink && (
-        <form className="adm-link" onSubmit={e => { e.preventDefault(); if (link.trim()) { put(link.trim()); setLink(""); setShowLink(false); } }}>
-          <input placeholder="https://..." value={link} onChange={e => setLink(e.target.value)} autoFocus />
+        <form
+          className="adm-link"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (link.trim()) {
+              put(link.trim(), true);
+              setLink("");
+              setShowLink(false);
+            }
+          }}
+        >
+          <input
+            placeholder="https://..."
+            value={link}
+            onChange={(e) => setLink(e.target.value)}
+            autoFocus
+          />
           <button>Simpan</button>
         </form>
       )}
-      <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" hidden onChange={e => { upload(e.target.files[0]); e.target.value = ""; }} />
+
+      <input
+        ref={fileRef}
+        type="file"
+        accept={ALLOWED_ACCEPT}
+        hidden
+        onChange={(e) => {
+          upload(e.target.files[0]);
+          e.target.value = "";
+        }}
+      />
     </div>
   );
 }
 
-export default function AdminDashboard({ slots, initial, defaultPw }) {
-  const [images, setImages] = useState(initial);
+function TierCard({ category, tierIndex, tier, prevMax, onCatalogSaved, toast }) {
+  const [parts, setParts] = useState(tier.parts);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+
+  useEffect(() => {
+    setParts(tier.parts);
+  }, [tier.parts]);
+
+  const total = parts.reduce((sum, p) => sum + (Number(p[2]) || 0), 0);
+  const dirty = JSON.stringify(parts) !== JSON.stringify(tier.parts);
+
+  const label = tier.max
+    ? `Tier ${tierIndex + 1} (Budget ≤ ${fmt(tier.max)})`
+    : `Tier ${tierIndex + 1} (Budget > ${fmt(prevMax || 0)})`;
+
+  const updatePart = (idx, col, val) => {
+    setParts((prev) =>
+      prev.map((row, i) => (i === idx ? row.map((cell, c) => (c === col ? (col === 2 ? Number(val) : val) : cell)) : row))
+    );
+  };
+
+  const saveTier = async (e) => {
+    e.preventDefault();
+    setErr("");
+    for (let i = 0; i < parts.length; i++) {
+      const [t, d, p] = parts[i];
+      if (!String(t || "").trim()) return setErr(`Title komponen ke-${i + 1} wajib diisi.`);
+      if (!String(d || "").trim()) return setErr(`Deskripsi komponen ke-${i + 1} wajib diisi.`);
+      if (!Number.isFinite(Number(p)) || Number(p) < 0) return setErr(`Harga komponen ke-${i + 1} harus >= 0.`);
+    }
+
+    setBusy(true);
+    const r = await fetch("/api/admin/catalog", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ type: "tier", category, tierIndex, parts }),
+    });
+    const data = await r.json().catch(() => ({}));
+    setBusy(false);
+    if (!r.ok) {
+      setErr(data.error || "Gagal menyimpan rakitan");
+      return toast(data.error || "Gagal menyimpan rakitan", true);
+    }
+    onCatalogSaved(data);
+    toast(`${label} diperbarui`);
+  };
+
+  const resetTier = async () => {
+    setBusy(true);
+    const r = await fetch("/api/admin/catalog", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ type: "tier", category, tierIndex, reset: true }),
+    });
+    const data = await r.json().catch(() => ({}));
+    setBusy(false);
+    if (!r.ok) return toast(data.error || "Gagal mereset rakitan", true);
+    setErr("");
+    onCatalogSaved(data);
+    toast(`${label} dikembalikan ke default`);
+  };
+
+  return (
+    <form className="adm-tier" onSubmit={saveTier}>
+      <div className="adm-tier-head">
+        <b>{label}</b>
+        <span>Total: <b>{fmt(total)}</b></span>
+      </div>
+      <div className="adm-tier-list">
+        {parts.map((part, i) => (
+          <div className="adm-tier-row" key={i}>
+            <input
+              type="text"
+              placeholder="Komponen (Title)"
+              maxLength={80}
+              value={part[0]}
+              onChange={(e) => updatePart(i, 0, e.target.value)}
+              disabled={busy}
+            />
+            <input
+              type="text"
+              placeholder="Spesifikasi (Description)"
+              maxLength={200}
+              value={part[1]}
+              onChange={(e) => updatePart(i, 1, e.target.value)}
+              disabled={busy}
+            />
+            <input
+              type="number"
+              min={0}
+              step={10000}
+              placeholder="Harga (Rp)"
+              value={part[2]}
+              onChange={(e) => updatePart(i, 2, e.target.value)}
+              disabled={busy}
+            />
+          </div>
+        ))}
+      </div>
+      {err && <p className="adm-slot-err">{err}</p>}
+      <div className="adm-tier-actions">
+        <button type="submit" className="adm-save-info" disabled={busy || !dirty}>
+          Simpan Rakitan
+        </button>
+        <button type="button" className="adm-reset-info" onClick={resetTier} disabled={busy}>
+          Reset Default
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function TestimonialItem({ item, onCatalogSaved, toast }) {
+  const [n, setN] = useState(item.n);
+  const [r, setR] = useState(item.r);
+  const [q, setQ] = useState(item.q);
+  const [c, setC] = useState(item.c || "#0ea5e9");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+
+  useEffect(() => {
+    setN(item.n);
+    setR(item.r);
+    setQ(item.q);
+    setC(item.c || "#0ea5e9");
+  }, [item.n, item.r, item.q, item.c]);
+
+  const dirty = n.trim() !== item.n || r.trim() !== item.r || q.trim() !== item.q || c !== item.c;
+
+  const save = async (e) => {
+    e.preventDefault();
+    setErr("");
+    if (!n.trim()) return setErr("Nama pelanggan wajib diisi.");
+    if (!r.trim()) return setErr("Peran / keterangan wajib diisi.");
+    if (!q.trim()) return setErr("Isi testimoni wajib diisi.");
+
+    setBusy(true);
+    const res = await fetch("/api/admin/catalog", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ type: "testimonial_update", id: item.id, n: n.trim(), r: r.trim(), q: q.trim(), c }),
+    });
+    const data = await res.json().catch(() => ({}));
+    setBusy(false);
+    if (!res.ok) {
+      setErr(data.error || "Gagal menyimpan testimoni");
+      return toast(data.error || "Gagal menyimpan testimoni", true);
+    }
+    onCatalogSaved(data);
+    toast(`Testimoni ${n.trim()} diperbarui`);
+  };
+
+  const remove = async () => {
+    setBusy(true);
+    const res = await fetch("/api/admin/catalog", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ type: "testimonial_delete", id: item.id }),
+    });
+    const data = await res.json().catch(() => ({}));
+    setBusy(false);
+    if (!res.ok) return toast(data.error || "Gagal menghapus testimoni", true);
+    onCatalogSaved(data);
+    toast(`Testimoni ${item.n} dihapus`);
+  };
+
+  return (
+    <form className="adm-testi-card" onSubmit={save}>
+      <div className="adm-testi-top">
+        <span className="adm-avatar" style={{ background: c }}>
+          {(n || "?").trim().split(" ").map((w) => w[0]).slice(0, 2).join("").toUpperCase()}
+        </span>
+        <div className="adm-testi-inputs">
+          <input type="text" placeholder="Nama pelanggan" maxLength={60} value={n} onChange={(e) => setN(e.target.value)} disabled={busy} />
+          <input type="text" placeholder="Peran / keterangan (mis. Pemilik Rumah)" maxLength={60} value={r} onChange={(e) => setR(e.target.value)} disabled={busy} />
+        </div>
+        <select className="adm-color-select" value={c} onChange={(e) => setC(e.target.value)} disabled={busy} title="Warna avatar">
+          {AVATAR_COLORS.map(([hex, label]) => (
+            <option key={hex} value={hex}>{label}</option>
+          ))}
+        </select>
+      </div>
+      <textarea rows={3} placeholder="Isi testimoni pelanggan" maxLength={300} value={q} onChange={(e) => setQ(e.target.value)} disabled={busy} />
+      {err && <p className="adm-slot-err">{err}</p>}
+      <div className="adm-tier-actions">
+        <button type="submit" className="adm-save-info" disabled={busy || !dirty}>Simpan</button>
+        <button type="button" className="adm-del-btn" onClick={remove} disabled={busy}>Hapus</button>
+      </div>
+    </form>
+  );
+}
+
+function TestimonialManager({ testimonials, onCatalogSaved, toast }) {
+  const [n, setN] = useState("");
+  const [r, setR] = useState("");
+  const [q, setQ] = useState("");
+  const [c, setC] = useState("#f97316");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+
+  const add = async (e) => {
+    e.preventDefault();
+    setErr("");
+    if (!n.trim()) return setErr("Nama pelanggan wajib diisi.");
+    if (!r.trim()) return setErr("Peran / keterangan wajib diisi.");
+    if (!q.trim()) return setErr("Isi testimoni wajib diisi.");
+
+    setBusy(true);
+    const res = await fetch("/api/admin/catalog", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ type: "testimonial_add", n: n.trim(), r: r.trim(), q: q.trim(), c }),
+    });
+    const data = await res.json().catch(() => ({}));
+    setBusy(false);
+    if (!res.ok) {
+      setErr(data.error || "Gagal menambah testimoni");
+      return toast(data.error || "Gagal menambah testimoni", true);
+    }
+    setN("");
+    setR("");
+    setQ("");
+    onCatalogSaved(data);
+    toast("Testimoni baru ditambahkan");
+  };
+
+  const resetAll = async () => {
+    setBusy(true);
+    const res = await fetch("/api/admin/catalog", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ type: "testimonial_reset" }),
+    });
+    const data = await res.json().catch(() => ({}));
+    setBusy(false);
+    if (!res.ok) return toast(data.error || "Gagal mereset testimoni", true);
+    onCatalogSaved(data);
+    toast("Testimoni dikembalikan ke default");
+  };
+
+  return (
+    <div className="adm-testi-wrap">
+      <form className="adm-testi-card adm-testi-new" onSubmit={add}>
+        <div className="adm-tier-head">
+          <b>Tambah Testimoni Baru</b>
+          <button type="button" className="adm-reset-info" onClick={resetAll} disabled={busy}>
+            Reset Default
+          </button>
+        </div>
+        <div className="adm-testi-top">
+          <div className="adm-testi-inputs">
+            <input type="text" placeholder="Nama pelanggan (maks 60 karakter)" maxLength={60} value={n} onChange={(e) => setN(e.target.value)} disabled={busy} />
+            <input type="text" placeholder="Peran / keterangan (mis. Pemilik Toko)" maxLength={60} value={r} onChange={(e) => setR(e.target.value)} disabled={busy} />
+          </div>
+          <select className="adm-color-select" value={c} onChange={(e) => setC(e.target.value)} disabled={busy} title="Warna avatar">
+            {AVATAR_COLORS.map(([hex, label]) => (
+              <option key={hex} value={hex}>{label}</option>
+            ))}
+          </select>
+        </div>
+        <textarea rows={2} placeholder="Isi testimoni pelanggan (maks 300 karakter)" maxLength={300} value={q} onChange={(e) => setQ(e.target.value)} disabled={busy} />
+        {err && <p className="adm-slot-err">{err}</p>}
+        <div className="adm-tier-actions">
+          <button type="submit" className="adm-save-info" disabled={busy}>+ Tambah Testimoni</button>
+        </div>
+      </form>
+
+      <div className="adm-testi-grid">
+        {testimonials.map((item) => (
+          <TestimonialItem key={item.id} item={item} onCatalogSaved={onCatalogSaved} toast={toast} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function CctvCalcManager({ cctvCalc, onCatalogSaved, toast }) {
+  const [form, setForm] = useState(cctvCalc);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+
+  useEffect(() => {
+    setForm(cctvCalc);
+  }, [cctvCalc]);
+
+  const dirty = JSON.stringify(form) !== JSON.stringify(cctvCalc);
+
+  const setCamPrice = (type, res, val) => {
+    setForm((prev) => ({
+      ...prev,
+      camPrice: {
+        ...prev.camPrice,
+        [type]: { ...prev.camPrice[type], [res]: Number(val) },
+      },
+    }));
+  };
+
+  const setRecorder = (ch, val) => {
+    setForm((prev) => ({
+      ...prev,
+      recorder: { ...prev.recorder, [ch]: Number(val) },
+    }));
+  };
+
+  const setBrandFactor = (key, val) => {
+    setForm((prev) => ({
+      ...prev,
+      brands: prev.brands.map((b) => (b.key === key ? { ...b, factor: Number(val) } : b)),
+    }));
+  };
+
+  const save = async (e) => {
+    e.preventDefault();
+    setErr("");
+    setBusy(true);
+    const res = await fetch("/api/admin/catalog", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ type: "cctv_calc", cctvCalc: form }),
+    });
+    const data = await res.json().catch(() => ({}));
+    setBusy(false);
+    if (!res.ok) {
+      setErr(data.error || "Gagal menyimpan harga kalkulator");
+      return toast(data.error || "Gagal menyimpan harga kalkulator", true);
+    }
+    onCatalogSaved(data);
+    toast("Harga kalkulator CCTV diperbarui");
+  };
+
+  const resetAll = async () => {
+    setBusy(true);
+    const res = await fetch("/api/admin/catalog", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ type: "cctv_calc", reset: true }),
+    });
+    const data = await res.json().catch(() => ({}));
+    setBusy(false);
+    if (!res.ok) return toast(data.error || "Gagal mereset harga kalkulator", true);
+    setErr("");
+    onCatalogSaved(data);
+    toast("Harga kalkulator CCTV dikembalikan ke default");
+  };
+
+  return (
+    <form className="adm-calc-wrap" onSubmit={save}>
+      <div className="adm-tier">
+        <div className="adm-tier-head">
+          <b>Harga Kamera per Unit (Rp)</b>
+          <button type="button" className="adm-reset-info" onClick={resetAll} disabled={busy}>
+            Reset Default
+          </button>
+        </div>
+        <div className="adm-calc-grid">
+          {[
+            ["analog", "Analog"],
+            ["ip", "IP Cam"],
+            ["wifi", "WiFi"],
+          ].map(([type, label]) => (
+            <div className="adm-calc-box" key={type}>
+              <b>{label}</b>
+              {[2, 4, 8].map((res) => (
+                <label className="adm-field" key={res}>
+                  <span>{res}MP</span>
+                  <input
+                    type="number"
+                    min={0}
+                    step={5000}
+                    value={form.camPrice[type][res]}
+                    onChange={(e) => setCamPrice(type, res, e.target.value)}
+                    disabled={busy}
+                  />
+                </label>
+              ))}
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="adm-calc-cols">
+        <div className="adm-tier">
+          <b>Harga DVR / NVR (Rp)</b>
+          <div className="adm-calc-fields">
+            {[4, 8, 16, 32].map((ch) => (
+              <label className="adm-field" key={ch}>
+                <span>{ch} Channel</span>
+                <input
+                  type="number"
+                  min={0}
+                  step={10000}
+                  value={form.recorder[ch]}
+                  onChange={(e) => setRecorder(ch, e.target.value)}
+                  disabled={busy}
+                />
+              </label>
+            ))}
+            <label className="adm-field">
+              <span>Pengali NVR IP (mis. 1.3 = +30%)</span>
+              <input
+                type="number"
+                min={0.1}
+                max={5}
+                step={0.05}
+                value={form.ipRecorderMultiplier}
+                onChange={(e) => setForm((p) => ({ ...p, ipRecorderMultiplier: Number(e.target.value) }))}
+                disabled={busy}
+              />
+            </label>
+          </div>
+        </div>
+
+        <div className="adm-tier">
+          <b>Penyimpanan, Kabel, Jasa &amp; Tambahan (Rp)</b>
+          <div className="adm-calc-fields">
+            {[
+              ["hddPerTB", "HDD per TB (Analog/IP)"],
+              ["microSdPerCam", "MicroSD per Kamera (WiFi)"],
+              ["cablePerCam", "Kabel per Kamera (Analog/IP)"],
+              ["cableWifiPerCam", "Kabel/Adaptor per Kamera (WiFi)"],
+              ["installPerCam", "Jasa Pasang per Kamera"],
+              ["setupFee", "Biaya Setting Dasar"],
+              ["monitorPrice", 'Tambah Monitor 22"'],
+              ["upsPrice", "Tambah UPS"],
+            ].map(([field, label]) => (
+              <label className="adm-field" key={field}>
+                <span>{label}</span>
+                <input
+                  type="number"
+                  min={0}
+                  step={5000}
+                  value={form[field]}
+                  onChange={(e) => setForm((p) => ({ ...p, [field]: Number(e.target.value) }))}
+                  disabled={busy}
+                />
+              </label>
+            ))}
+          </div>
+        </div>
+
+        <div className="adm-tier">
+          <b>Faktor Harga Merk (1 = standar, 1.08 = +8%, 0.95 = -5%)</b>
+          <div className="adm-calc-fields">
+            {form.brands.map((b) => (
+              <label className="adm-field" key={b.key}>
+                <span>{b.label}</span>
+                <input
+                  type="number"
+                  min={0.1}
+                  max={5}
+                  step={0.01}
+                  value={b.factor}
+                  onChange={(e) => setBrandFactor(b.key, e.target.value)}
+                  disabled={busy}
+                />
+              </label>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {err && <p className="adm-slot-err">{err}</p>}
+      <div className="adm-tier-actions">
+        <button type="submit" className="adm-save-info" disabled={busy || !dirty}>
+          Simpan Harga Kalkulator
+        </button>
+      </div>
+    </form>
+  );
+}
+
+export default function AdminDashboard({ slots, initial, initialCatalog, defaultPw }) {
+  const [entries, setEntries] = useState(initial);
+  const [catalog, setCatalog] = useState(initialCatalog);
   const [group, setGroup] = useState("Semua");
+  const [tierCat, setTierCat] = useState("office");
   const [msg, setMsg] = useState(null);
   const router = useRouter();
-  const groups = useMemo(() => ["Semua", ...new Set(slots.map(s => s.group))], [slots]);
-  const toast = (text, error) => { setMsg({ text, error }); setTimeout(() => setMsg(null), 2600); };
-  const changedCount = slots.filter(s => images[s.key] !== s.url).length;
-  const logout = async () => { await fetch("/api/admin/logout", { method: "POST" }); router.refresh(); };
+
+  const groups = useMemo(() => ["Semua", ...new Set(slots.map((s) => s.group)), RAKITAN_TAB, TESTI_TAB, CALC_TAB], [slots]);
+  const productMap = useMemo(
+    () => Object.fromEntries((catalog?.products || []).map((p) => [`product.${p.id}`, p])),
+    [catalog?.products]
+  );
+
+  const toast = (text, error) => {
+    setMsg({ text, error });
+    setTimeout(() => setMsg(null), 3200);
+  };
+
+  const changedCount = slots.filter((s) => {
+    const e = entries[s.key];
+    return (e?.url ?? s.url) !== s.url || Boolean(e?.title) || Boolean(e?.description);
+  }).length;
+
+  const logout = async () => {
+    await fetch("/api/admin/logout", { method: "POST" });
+    router.refresh();
+  };
 
   return (
     <div className="adm">
       <header className="adm-top">
-        <div className="adm-brand"><span>BB</span> Admin Panel</div>
+        <div className="adm-brand">
+          <span>BB</span> Admin Panel
+        </div>
         <div className="adm-top-actions">
-          <a href="/" target="_blank" className="btn btn-ghost btn-sm">Lihat Website ↗</a>
-          <button className="btn btn-primary btn-sm" onClick={logout}>Keluar</button>
+          <a href="/" target="_blank" className="btn btn-ghost btn-sm">
+            Lihat Website ↗
+          </a>
+          <button className="btn btn-primary btn-sm" onClick={logout}>
+            Keluar
+          </button>
         </div>
       </header>
       <main className="adm-main">
         <div className="adm-head">
           <div>
-            <h1>Kelola Gambar</h1>
-            <p>Klik gambar, seret file ke kartu, atau tempel URL. Perubahan langsung tampil di website. Maks 5MB (JPG, PNG, WEBP, GIF, SVG).</p>
+            <h1>Kelola Gambar, Produk &amp; Rakitan</h1>
+            <p>
+              Ubah gambar, title, description, dan harga produk maupun komponen rekomendasi rakitan PC.
+            </p>
+            <p className="adm-rules">
+              Batas upload gambar: <b>JPG, PNG, WEBP, GIF, SVG</b> • Maksimal <b>{formatBytes(MAX_FILE_SIZE)}</b> •
+              Resolusi <b>{MIN_DIMENSION}×{MIN_DIMENSION} px</b> s/d <b>{MAX_DIMENSION}×{MAX_DIMENSION} px</b>.
+            </p>
           </div>
-          <div className="adm-stat"><b>{changedCount}</b><span>dari {slots.length} gambar diubah</span></div>
+          <div className="adm-stat">
+            <b>{changedCount}</b>
+            <span>dari {slots.length} gambar diubah</span>
+          </div>
         </div>
-        {defaultPw && <div className="adm-warn">Anda masih memakai password default <b>admin123</b>. Set env <code>ADMIN_PASSWORD</code> sebelum online.</div>}
+        {defaultPw && (
+          <div className="adm-warn">
+            Anda masih memakai password default <b>admin123</b>. Set env <code>ADMIN_PASSWORD</code> sebelum online.
+          </div>
+        )}
         <div className="adm-tabs">
-          {groups.map(g => <button key={g} className={g === group ? "active" : ""} onClick={() => setGroup(g)}>{g}</button>)}
+          {groups.map((g) => (
+            <button key={g} className={g === group ? "active" : ""} onClick={() => setGroup(g)}>
+              {g}
+            </button>
+          ))}
         </div>
-        {groups.filter(g => g !== "Semua" && (group === "Semua" || group === g)).map(g => (
-          <section key={g} className="adm-group">
-            <h2>{g}</h2>
-            <div className="adm-grid">
-              {slots.filter(s => s.group === g).map(s => <Slot key={s.key} slot={s} url={images[s.key]} onSaved={setImages} toast={toast} />)}
+
+        {groups
+          .filter((g) => g !== "Semua" && g !== RAKITAN_TAB && g !== TESTI_TAB && g !== CALC_TAB && (group === "Semua" || group === g))
+          .map((g) => (
+            <section key={g} className="adm-group">
+              <h2>{g}</h2>
+              <div className="adm-grid">
+                {slots
+                  .filter((s) => s.group === g)
+                  .map((s) => (
+                    <Slot
+                      key={s.key}
+                      slot={s}
+                      entry={entries[s.key]}
+                      product={productMap[s.key]}
+                      onSaved={setEntries}
+                      onCatalogSaved={setCatalog}
+                      toast={toast}
+                    />
+                  ))}
+              </div>
+            </section>
+          ))}
+
+        {(group === "Semua" || group === RAKITAN_TAB) && (
+          <section className="adm-group">
+            <h2>Rekomendasi Rakit PC</h2>
+            <div className="adm-tabs">
+              {TIER_CATS.map((c) => (
+                <button key={c.key} className={c.key === tierCat ? "active" : ""} onClick={() => setTierCat(c.key)}>
+                  {c.label}
+                </button>
+              ))}
+            </div>
+            <div className="adm-tiers">
+              {(catalog?.tiers?.[tierCat] || []).map((tier, idx, arr) => (
+                <TierCard
+                  key={`${tierCat}-${idx}`}
+                  category={tierCat}
+                  tierIndex={idx}
+                  tier={tier}
+                  prevMax={idx > 0 ? arr[idx - 1]?.max : 0}
+                  onCatalogSaved={setCatalog}
+                  toast={toast}
+                />
+              ))}
             </div>
           </section>
-        ))}
+        )}
+        {(group === "Semua" || group === TESTI_TAB) && (
+          <section className="adm-group">
+            <h2>Testimoni Pelanggan</h2>
+            <TestimonialManager
+              testimonials={catalog?.testimonials || []}
+              onCatalogSaved={setCatalog}
+              toast={toast}
+            />
+          </section>
+        )}
+
+        {(group === "Semua" || group === CALC_TAB) && catalog?.cctvCalc && (
+          <section className="adm-group">
+            <h2>Setting Harga Kalkulator CCTV</h2>
+            <CctvCalcManager
+              cctvCalc={catalog.cctvCalc}
+              onCatalogSaved={setCatalog}
+              toast={toast}
+            />
+          </section>
+        )}
       </main>
-      <div className={`toast ${msg ? "show" : ""}`} style={msg?.error ? { background: "#b91c1c" } : undefined}>{msg?.text}</div>
+      <div className={`toast ${msg ? "show" : ""}`} style={msg?.error ? { background: "#b91c1c" } : undefined}>
+        {msg?.text}
+      </div>
     </div>
   );
 }

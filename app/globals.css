@@ -248,6 +248,8 @@ input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;bac
 .calc-row label b{color:var(--primary)}
 .calc-card input[type=range]{background:linear-gradient(90deg,var(--primary) var(--p,30%),#e5e7eb var(--p,30%));margin-bottom:4px}
 .calc-card .seg{background:var(--bg);margin:0}
+.calc-card .seg.brands{flex-wrap:wrap}
+.calc-card .seg.brands button{min-width:90px}
 .calc-card .seg button{color:var(--muted)}
 .calc-card .seg button.active{color:#fff}
 .toggles{display:flex;gap:18px;flex-wrap:wrap}

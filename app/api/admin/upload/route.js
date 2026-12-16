@@ -6,9 +6,41 @@ import { isAdmin } from "@/lib/auth";
 import { setImage, UPLOAD_DIR } from "@/lib/images";
 import { DEFAULT_IMAGES } from "@/lib/imageSlots";
 import { hasCloudinary, uploadImageToCloudinary } from "@/lib/cloudinary";
+import {
+  ALLOWED_IMAGE_TYPES,
+  validateImageFileMeta,
+  validateTitleAndDescription,
+} from "@/lib/imageValidation";
 
-const TYPES = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif", "image/svg+xml": "svg" };
-const MAX = 5 * 1024 * 1024;
+function hasValidMagicBytes(buffer, mimeType) {
+  if (!buffer || buffer.length < 4) return false;
+  switch (mimeType) {
+    case "image/jpeg":
+      return buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+    case "image/png":
+      return (
+        buffer.length >= 8 &&
+        buffer[0] === 0x89 &&
+        buffer[1] === 0x50 &&
+        buffer[2] === 0x4e &&
+        buffer[3] === 0x47
+      );
+    case "image/gif":
+      return buffer.subarray(0, 3).toString("ascii") === "GIF";
+    case "image/webp":
+      return (
+        buffer.length >= 12 &&
+        buffer.subarray(0, 4).toString("ascii") === "RIFF" &&
+        buffer.subarray(8, 12).toString("ascii") === "WEBP"
+      );
+    case "image/svg+xml": {
+      const head = buffer.subarray(0, 512).toString("utf8").trimStart().toLowerCase();
+      return head.startsWith("<svg") || head.startsWith("<?xml");
+    }
+    default:
+      return false;
+  }
+}
 
 export async function POST(req) {
   if (!(await isAdmin())) return NextResponse.json({ error: "Tidak diizinkan" }, { status: 401 });
@@ -16,15 +48,30 @@ export async function POST(req) {
   const key = String(form.get("key") || "");
   const file = form.get("file");
   if (!(key in DEFAULT_IMAGES)) return NextResponse.json({ error: "Slot gambar tidak dikenal" }, { status: 400 });
-  if (!file || typeof file === "string") return NextResponse.json({ error: "File tidak ditemukan" }, { status: 400 });
-  const ext = TYPES[file.type];
-  if (!ext) return NextResponse.json({ error: "Format harus JPG, PNG, WEBP, GIF, atau SVG" }, { status: 400 });
-  if (file.size > MAX) return NextResponse.json({ error: "Ukuran maksimal 5MB" }, { status: 400 });
+
+  const fileError = validateImageFileMeta(file);
+  if (fileError) return NextResponse.json({ error: fileError }, { status: 400 });
+
+  const hasTitleField = form.has("title");
+  const hasDescField = form.has("description");
+  const metaCheck = validateTitleAndDescription(
+    hasTitleField ? String(form.get("title") || "") : "",
+    hasDescField ? String(form.get("description") || "") : ""
+  );
+  if (metaCheck.error) return NextResponse.json({ error: metaCheck.error }, { status: 400 });
+
+  const ext = ALLOWED_IMAGE_TYPES[file.type];
 
   try {
     const buffer = Buffer.from(await file.arrayBuffer());
-    let imageUrl;
+    if (!hasValidMagicBytes(buffer, file.type)) {
+      return NextResponse.json(
+        { error: "Isi file tidak sesuai dengan format gambar yang dipilih." },
+        { status: 400 }
+      );
+    }
 
+    let imageUrl;
     if (hasCloudinary()) {
       imageUrl = await uploadImageToCloudinary(buffer, { key, ext, mimeType: file.type });
     } else {
@@ -40,9 +87,13 @@ export async function POST(req) {
       imageUrl = `/uploads/${name}`;
     }
 
-    const images = await setImage(key, imageUrl);
+    const meta = {};
+    if (hasTitleField) meta.title = metaCheck.title;
+    if (hasDescField) meta.description = metaCheck.description;
+
+    const entries = await setImage(key, imageUrl, meta);
     revalidatePath("/");
-    return NextResponse.json(images);
+    return NextResponse.json(entries);
   } catch (err) {
     console.error("Upload gambar gagal:", err);
     return NextResponse.json({ error: err?.message || "Gagal mengunggah gambar" }, { status: 500 });
