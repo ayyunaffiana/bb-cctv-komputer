@@ -11,7 +11,8 @@ const WORDS = ["Rumah & Toko", "Kantor & Gudang", "Sekolah & Masjid", "Pantau da
 function ProductMedia({ p, images }) {
   const url = images[`product.${p.id}`];
   if (url) return <img src={url} alt={p.name} loading="lazy" />;
-  return <span style={{ display: "contents" }} dangerouslySetInnerHTML={{ __html: SVG[p.id] || "" }} />;
+  if (SVG[p.id]) return <span style={{ display: "contents" }} dangerouslySetInnerHTML={{ __html: SVG[p.id] }} />;
+  return <Icon name={p.cat === "komputer" ? "pc" : p.cat === "jaringan" ? "wifi" : "cctv"} />;
 }
 
 function Counter({ end }) {
@@ -31,11 +32,29 @@ function Counter({ end }) {
   return <b ref={ref}>{v.toLocaleString("id-ID")}</b>;
 }
 
-export default function Landing({ images, catalog }) {
+export default function Landing({ images, imageEntries, catalog }) {
   const products = catalog?.products || PRODUCTS;
   const tiersMap = catalog?.tiers || TIERS;
   const testimonials = catalog?.testimonials || TESTI;
   const cctvCalc = catalog?.cctvCalc || DEFAULT_CCTV_CALC;
+  const spaces = useMemo(
+    () =>
+      SPACES.map((s) => ({
+        ...s,
+        label: imageEntries?.[`space.${s.key}`]?.title || s.label,
+        desc: imageEntries?.[`space.${s.key}`]?.description || s.desc,
+      })),
+    [imageEntries]
+  );
+  const projects = useMemo(
+    () =>
+      PROJECTS.map((p, i) => ({
+        ...p,
+        title: imageEntries?.[`project.${i + 1}`]?.title || p.title,
+        place: imageEntries?.[`project.${i + 1}`]?.description || p.place,
+      })),
+    [imageEntries]
+  );
   /* ---------- global UI state ---------- */
   const [toastMsg, setToastMsg] = useState(""); const toastT = useRef();
   const toast = useCallback(m => { setToastMsg(m); clearTimeout(toastT.current); toastT.current = setTimeout(() => setToastMsg(""), 2400); }, []);
@@ -43,8 +62,10 @@ export default function Landing({ images, catalog }) {
   const [active, setActive] = useState("beranda");
   const [menuOpen, setMenuOpen] = useState(false);
   const [modal, setModal] = useState(null);
+  const [searchOpen, setSearchOpen] = useState(false);
   const [form, setForm] = useState({ nama: "", wa: "", layanan: "Pasang CCTV Baru", lokasi: "", pesan: "" });
   const namaRef = useRef(null);
+  const searchRef = useRef(null);
 
   useEffect(() => {
     const onScroll = () => {
@@ -56,10 +77,14 @@ export default function Landing({ images, catalog }) {
     addEventListener("scroll", onScroll, { passive: true }); onScroll();
     const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { threshold: 0.15 });
     document.querySelectorAll(".reveal").forEach(el => io.observe(el));
-    const onKey = e => { if (e.key === "Escape") { setModal(null); setCartOpen(false); } };
+    const onKey = e => { if (e.key === "Escape") { setModal(null); setCartOpen(false); setSearchOpen(false); } };
     addEventListener("keydown", onKey);
     return () => { removeEventListener("scroll", onScroll); removeEventListener("keydown", onKey); io.disconnect(); };
   }, []);
+
+  useEffect(() => {
+    if (searchOpen) setTimeout(() => searchRef.current?.focus(), 40);
+  }, [searchOpen]);
 
   const prefill = (layanan, pesan) => {
     setForm(f => ({ ...f, layanan, pesan }));
@@ -92,7 +117,10 @@ export default function Landing({ images, catalog }) {
     const b = setInterval(() => setMotionFeed(Math.floor(Math.random() * 4)), 3000);
     return () => { clearInterval(a); clearInterval(b); };
   }, []);
-  const feeds = FEEDS.map((name, i) => ({ name, url: images[`feed.${i + 1}`] }));
+  const feeds = FEEDS.map((name, i) => ({
+    name: imageEntries?.[`feed.${i + 1}`]?.title || name,
+    url: images[`feed.${i + 1}`],
+  }));
 
   /* ---------- products & search ---------- */
   const [filter, setFilter] = useState("all");
@@ -126,9 +154,9 @@ export default function Landing({ images, catalog }) {
   /* ---------- spaces ---------- */
   const [space, setSpace] = useState(0);
   const [spaceAuto, setSpaceAuto] = useState(true);
-  useEffect(() => { if (!spaceAuto) return; const t = setInterval(() => setSpace(s => (s + 1) % SPACES.length), 6000); return () => clearInterval(t); }, [spaceAuto]);
-  useEffect(() => { SPACES.forEach(s => { const url = images[`space.${s.key}`]; if (url) { const im = new Image(); im.src = url; } }); }, [images]);
-  const sp = SPACES[space];
+  useEffect(() => { if (!spaceAuto) return; const t = setInterval(() => setSpace(s => (s + 1) % spaces.length), 6000); return () => clearInterval(t); }, [spaceAuto, spaces.length]);
+  useEffect(() => { spaces.forEach(s => { const url = images[`space.${s.key}`]; if (url) { const im = new Image(); im.src = url; } }); }, [images, spaces]);
+  const sp = spaces[space] || spaces[0];
 
   /* ---------- PC builder ---------- */
   const [use, setUse] = useState("office");
@@ -203,10 +231,9 @@ export default function Landing({ images, catalog }) {
             {navItems.map(([id, label]) => <a key={id} href={`#${id}`} className={active === id ? "active" : ""} onClick={() => setMenuOpen(false)}>{label}</a>)}
           </nav>
           <div className="nav-actions">
-            <form className="search" onSubmit={e => { e.preventDefault(); setFilter("all"); document.getElementById("produk").scrollIntoView({ behavior: "smooth" }); }}>
+            <button type="button" className="icon-btn" aria-label="Cari produk" title="Cari produk" onClick={() => setSearchOpen(true)}>
               <Icon name="search" />
-              <input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Cari CCTV, laptop, DVR..." />
-            </form>
+            </button>
             <button className="cart-btn" aria-label="Keranjang" onClick={() => setCartOpen(true)}>
               <Icon name="cart" /><span key={bump} className={`cart-count ${bump ? "bump" : ""}`}>{cartCount}</span>
             </button>
@@ -328,7 +355,7 @@ export default function Landing({ images, catalog }) {
             <div className="spaces-content">
               <h2 className="caps">SOLUSI KEAMANAN &amp; IT<br />UNTUK SETIAP TEMPAT</h2>
               <div className="space-tabs">
-                {SPACES.map((s, i) => <button key={s.key} className={`space-tab ${i === space ? "active" : ""}`} onClick={() => { setSpace(i); setSpaceAuto(false); }}><span><Icon name={s.key} /></span>{s.label}</button>)}
+                {spaces.map((s, i) => <button key={s.key} className={`space-tab ${i === space ? "active" : ""}`} onClick={() => { setSpace(i); setSpaceAuto(false); }}><span><Icon name={s.key} /></span>{s.label}</button>)}
               </div>
               <p className="space-desc" key={sp.key}>{sp.desc}</p>
               <ul className="space-pack" key={sp.key + "p"}>{sp.pack.map((p, k) => <li key={p} style={{ animationDelay: `${k * 70}ms` }}>✓ {p}</li>)}</ul>
@@ -425,8 +452,8 @@ export default function Landing({ images, catalog }) {
               <a href="#kontak" className="btn btn-primary btn-sm">Lihat Studi Kasus →</a>
             </div>
             <div className="proj-cards">
-              {PROJECTS.map((p, i) => (
-                <article key={p.title} className={`proj reveal ${i ? `delay-${i}` : ""}`}>
+              {projects.map((p, i) => (
+                <article key={p.title + i} className={`proj reveal ${i ? `delay-${i}` : ""}`}>
                   <div className="proj-img" style={bg(images[`project.${i + 1}`])}><span className="tag">{p.tag}</span></div>
                   <div className="proj-body"><div><h4>{p.title}</h4><p>{p.place}</p></div><i>→</i></div>
                 </article>
@@ -542,6 +569,54 @@ export default function Landing({ images, catalog }) {
       </aside>
 
       <LiveModal index={modal} feeds={feeds} now={now} onChange={setModal} onClose={() => setModal(null)} />
+
+      {searchOpen && (
+        <div className="search-modal-backdrop" onClick={() => setSearchOpen(false)}>
+          <div className="search-modal" onClick={e => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Cari produk">
+            <form className="search-modal-form" onSubmit={e => {
+              e.preventDefault();
+              setFilter("all");
+              setSearchOpen(false);
+              document.getElementById("produk")?.scrollIntoView({ behavior: "smooth" });
+            }}>
+              <Icon name="search" />
+              <input
+                ref={searchRef}
+                type="search"
+                value={query}
+                onChange={e => setQuery(e.target.value)}
+                placeholder="Cari CCTV, laptop, DVR, printer..."
+              />
+              {query && <button type="button" className="search-clear" onClick={() => setQuery("")}>Reset</button>}
+              <button type="button" className="search-close" aria-label="Tutup" onClick={() => setSearchOpen(false)}>✕</button>
+            </form>
+            <div className="search-modal-results">
+              {products
+                .filter(p => !query.trim() || `${p.name} ${p.desc} ${p.cat}`.toLowerCase().includes(query.toLowerCase().trim()))
+                .slice(0, 6)
+                .map(p => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    className="search-item"
+                    onClick={() => {
+                      setQuery(p.name);
+                      setFilter("all");
+                      setSearchOpen(false);
+                      document.getElementById("produk")?.scrollIntoView({ behavior: "smooth" });
+                    }}
+                  >
+                    <div>
+                      <b>{p.name}</b>
+                      <small>{p.desc}</small>
+                    </div>
+                    <span>{fmt(p.price)}</span>
+                  </button>
+                ))}
+            </div>
+          </div>
+        </div>
+      )}
 
       <button className="wa-float" aria-label="WhatsApp" onClick={() => openWa("Halo BB CCTV dan Komputer, saya mau tanya-tanya.")}>
         <svg viewBox="0 0 32 32"><path fill="#fff" d="M16 3a13 13 0 00-11.2 19.6L3 29l6.6-1.7A13 13 0 1016 3zm0 23.6a10.6 10.6 0 01-5.4-1.5l-.4-.2-3.9 1 1-3.8-.2-.4A10.6 10.6 0 1116 26.6zm5.8-7.9c-.3-.2-1.9-.9-2.2-1s-.5-.2-.7.2-.8 1-1 1.2-.4.2-.7 0a8.7 8.7 0 01-4.3-3.8c-.3-.6.3-.5.9-1.7.1-.2 0-.4 0-.5l-1-2.4c-.3-.6-.5-.5-.7-.5h-.6a1.2 1.2 0 00-.9.4 3.6 3.6 0 00-1.1 2.7 6.3 6.3 0 001.3 3.3 14.4 14.4 0 005.5 4.9c2 .9 2.8.9 3.9.8a3.3 3.3 0 002.1-1.5 2.7 2.7 0 00.2-1.5c-.1-.2-.3-.3-.6-.4z" /></svg>

@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Icon from "@/components/Icon";
 import { fmt, PRODUCTS } from "@/lib/data";
+import { IMAGE_SLOT_MAP } from "@/lib/imageSlots";
 import {
   ALLOWED_ACCEPT,
   MAX_DESCRIPTION_LENGTH,
@@ -18,6 +19,11 @@ import {
 const RAKITAN_TAB = "Rekomendasi Rakitan";
 const TESTI_TAB = "Testimoni";
 const CALC_TAB = "Kalkulator CCTV";
+const PRODUCT_CATS = [
+  ["cctv", "CCTV & Keamanan"],
+  ["komputer", "Komputer & Laptop"],
+  ["jaringan", "Jaringan & Aksesoris"],
+];
 const AVATAR_COLORS = [
   ["#f97316", "Oranye"],
   ["#0ea5e9", "Biru"],
@@ -61,8 +67,10 @@ function Slot({ slot, entry, product, onSaved, onCatalogSaved, toast }) {
   const defaultProduct = isProduct ? PRODUCTS.find((p) => p.id === product.id) : null;
 
   const url = entry?.url ?? slot.url;
-  const savedTitle = entry?.title ?? "";
-  const savedDescription = entry?.description ?? "";
+  const defaultTitle = slot.title ?? "";
+  const defaultDescription = slot.description ?? "";
+  const savedTitle = entry?.title ?? defaultTitle;
+  const savedDescription = entry?.description ?? defaultDescription;
 
   const [busy, setBusy] = useState(false);
   const [link, setLink] = useState("");
@@ -72,6 +80,8 @@ function Slot({ slot, entry, product, onSaved, onCatalogSaved, toast }) {
   const [title, setTitle] = useState(isProduct ? product.name : savedTitle);
   const [description, setDescription] = useState(isProduct ? product.desc : savedDescription);
   const [price, setPrice] = useState(isProduct ? String(product.price) : "");
+  const [cat, setCat] = useState(isProduct ? product.cat : "cctv");
+  const [badge, setBadge] = useState(isProduct ? product.badge || "" : "");
 
   const [errorMsg, setErrorMsg] = useState("");
   const fileRef = useRef(null);
@@ -81,21 +91,39 @@ function Slot({ slot, entry, product, onSaved, onCatalogSaved, toast }) {
       setTitle(product.name);
       setDescription(product.desc);
       setPrice(String(product.price));
+      setCat(product.cat || "cctv");
+      setBadge(product.badge || "");
     } else {
       setTitle(savedTitle);
       setDescription(savedDescription);
     }
-  }, [isProduct, product?.name, product?.desc, product?.price, savedTitle, savedDescription]);
+  }, [isProduct, product?.name, product?.desc, product?.price, product?.cat, product?.badge, savedTitle, savedDescription]);
 
-  const imgChanged = url !== slot.url || (!isProduct && (Boolean(savedTitle) || Boolean(savedDescription)));
+  const imgChanged = url !== slot.url || (!isProduct && (savedTitle !== defaultTitle || savedDescription !== defaultDescription));
   const productChanged =
     isProduct &&
     defaultProduct &&
-    (product.name !== defaultProduct.name || product.desc !== defaultProduct.desc || product.price !== defaultProduct.price);
+    (product.name !== defaultProduct.name ||
+      product.desc !== defaultProduct.desc ||
+      product.price !== defaultProduct.price ||
+      product.cat !== defaultProduct.cat ||
+      (product.badge || "") !== (defaultProduct.badge || ""));
 
   const metaDirty = isProduct
-    ? title.trim() !== product.name || description.trim() !== product.desc || Number(price) !== product.price
+    ? title.trim() !== product.name ||
+      description.trim() !== product.desc ||
+      Number(price) !== product.price ||
+      cat !== product.cat ||
+      badge.trim() !== (product.badge || "")
     : title.trim() !== savedTitle || description.trim() !== savedDescription;
+
+  const displayLabel = isProduct
+    ? product.name
+    : savedTitle
+      ? slot.label.includes(" — ")
+        ? `${slot.label.split(" — ")[0]} — ${savedTitle}`
+        : savedTitle
+      : slot.label;
 
   const fail = (message) => {
     setErrorMsg(message);
@@ -183,6 +211,8 @@ function Slot({ slot, entry, product, onSaved, onCatalogSaved, toast }) {
         name: cleanName,
         desc: cleanDesc,
         price: Math.round(numPrice),
+        cat,
+        badge: badge.trim(),
       }),
     });
     const data = await r.json().catch(() => ({}));
@@ -190,6 +220,20 @@ function Slot({ slot, entry, product, onSaved, onCatalogSaved, toast }) {
     if (!r.ok) return fail(data.error || "Gagal menyimpan produk");
     onCatalogSaved(data);
     toast(`Info produk ${cleanName} diperbarui`);
+  };
+
+  const deleteProduct = async () => {
+    setBusy(true);
+    const r = await fetch("/api/admin/catalog", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ type: "product_delete", id: product.id }),
+    });
+    const data = await r.json().catch(() => ({}));
+    setBusy(false);
+    if (!r.ok) return fail(data.error || "Gagal menghapus produk");
+    onCatalogSaved(data);
+    toast(`Produk ${product.name} dihapus`);
   };
 
   const resetProductInfo = async () => {
@@ -243,7 +287,7 @@ function Slot({ slot, entry, product, onSaved, onCatalogSaved, toast }) {
       </div>
 
       <div className="adm-meta">
-        <b>{slot.label}</b>
+        <b>{displayLabel}</b>
         <span className={`adm-badge ${imgChanged || productChanged ? "on" : ""}`}>
           {imgChanged || productChanged ? "Diubah" : "Default"}
         </span>
@@ -273,20 +317,43 @@ function Slot({ slot, entry, product, onSaved, onCatalogSaved, toast }) {
           />
         </label>
         {isProduct && (
-          <label className="adm-field">
-            <span>Harga (Rp)</span>
-            <input
-              type="number"
-              min={0}
-              step={1000}
-              placeholder="Contoh: 285000"
-              value={price}
-              onChange={(e) => setPrice(e.target.value)}
-              disabled={busy}
-            />
-          </label>
+          <>
+            <div className="adm-prod-row">
+              <label className="adm-field">
+                <span>Harga (Rp)</span>
+                <input
+                  type="number"
+                  min={0}
+                  step={1000}
+                  placeholder="Contoh: 285000"
+                  value={price}
+                  onChange={(e) => setPrice(e.target.value)}
+                  disabled={busy}
+                />
+              </label>
+              <label className="adm-field">
+                <span>Badge (opsional)</span>
+                <input
+                  type="text"
+                  maxLength={24}
+                  placeholder="Terlaris / Baru"
+                  value={badge}
+                  onChange={(e) => setBadge(e.target.value)}
+                  disabled={busy}
+                />
+              </label>
+            </div>
+            <label className="adm-field">
+              <span>Kategori</span>
+              <select value={cat} onChange={(e) => setCat(e.target.value)} disabled={busy}>
+                {PRODUCT_CATS.map(([val, lbl]) => (
+                  <option key={val} value={val}>{lbl}</option>
+                ))}
+              </select>
+            </label>
+          </>
         )}
-        {(metaDirty || productChanged) && (
+        {(metaDirty || productChanged || isProduct) && (
           <div className="adm-info-actions">
             {metaDirty && (
               <button type="submit" className="adm-save-info" disabled={busy}>
@@ -296,6 +363,11 @@ function Slot({ slot, entry, product, onSaved, onCatalogSaved, toast }) {
             {productChanged && (
               <button type="button" className="adm-reset-info" onClick={resetProductInfo} disabled={busy}>
                 Reset Info
+              </button>
+            )}
+            {isProduct && (
+              <button type="button" className="adm-del-btn" onClick={deleteProduct} disabled={busy}>
+                Hapus
               </button>
             )}
           </div>
@@ -829,6 +901,94 @@ function CctvCalcManager({ cctvCalc, onCatalogSaved, toast }) {
   );
 }
 
+function AddProductCard({ onCatalogSaved, toast }) {
+  const [name, setName] = useState("");
+  const [desc, setDesc] = useState("");
+  const [price, setPrice] = useState("");
+  const [cat, setCat] = useState("cctv");
+  const [badge, setBadge] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+
+  const add = async (e) => {
+    e.preventDefault();
+    setErr("");
+    const cleanName = name.trim();
+    const cleanDesc = desc.trim();
+    const numPrice = Number(price);
+
+    if (!cleanName) return setErr("Title produk wajib diisi.");
+    if (!cleanDesc) return setErr("Deskripsi produk wajib diisi.");
+    if (price === "" || !Number.isFinite(numPrice) || numPrice < 0) return setErr("Harga produk wajib berupa angka >= 0.");
+
+    setBusy(true);
+    const r = await fetch("/api/admin/catalog", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        type: "product_add",
+        name: cleanName,
+        desc: cleanDesc,
+        price: Math.round(numPrice),
+        cat,
+        badge: badge.trim(),
+      }),
+    });
+    const data = await r.json().catch(() => ({}));
+    setBusy(false);
+    if (!r.ok) {
+      setErr(data.error || "Gagal menambah produk");
+      return toast(data.error || "Gagal menambah produk", true);
+    }
+    setName("");
+    setDesc("");
+    setPrice("");
+    setBadge("");
+    onCatalogSaved(data);
+    toast(`Produk ${cleanName} ditambahkan`);
+  };
+
+  const resetProducts = async () => {
+    setBusy(true);
+    const r = await fetch("/api/admin/catalog", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ type: "product_reset" }),
+    });
+    const data = await r.json().catch(() => ({}));
+    setBusy(false);
+    if (!r.ok) return toast(data.error || "Gagal mereset produk", true);
+    onCatalogSaved(data);
+    toast("Daftar produk dikembalikan ke default");
+  };
+
+  return (
+    <form className="adm-testi-card adm-prod-new" onSubmit={add}>
+      <div className="adm-tier-head">
+        <b>Tambah Produk Baru</b>
+        <button type="button" className="adm-reset-info" onClick={resetProducts} disabled={busy}>
+          Reset Produk Default
+        </button>
+      </div>
+      <div className="adm-prod-new-grid">
+        <input type="text" placeholder="Title produk (maks 100 karakter)" maxLength={MAX_TITLE_LENGTH} value={name} onChange={(e) => setName(e.target.value)} disabled={busy} />
+        <select value={cat} onChange={(e) => setCat(e.target.value)} disabled={busy}>
+          {PRODUCT_CATS.map(([val, lbl]) => (
+            <option key={val} value={val}>{lbl}</option>
+          ))}
+        </select>
+        <input type="number" min={0} step={1000} placeholder="Harga (Rp)" value={price} onChange={(e) => setPrice(e.target.value)} disabled={busy} />
+        <input type="text" placeholder="Badge (opsional)" maxLength={24} value={badge} onChange={(e) => setBadge(e.target.value)} disabled={busy} />
+      </div>
+      <textarea rows={2} placeholder="Deskripsi produk (maks 300 karakter)" maxLength={MAX_DESCRIPTION_LENGTH} value={desc} onChange={(e) => setDesc(e.target.value)} disabled={busy} />
+      {err && <p className="adm-slot-err">{err}</p>}
+      <div className="adm-tier-actions">
+        <button type="submit" className="adm-save-info" disabled={busy}>+ Tambah Produk</button>
+      </div>
+    </form>
+  );
+}
+
 export default function AdminDashboard({ slots, initial, initialCatalog, defaultPw }) {
   const [entries, setEntries] = useState(initial);
   const [catalog, setCatalog] = useState(initialCatalog);
@@ -905,13 +1065,21 @@ export default function AdminDashboard({ slots, initial, initialCatalog, default
 
         {groups
           .filter((g) => g !== "Semua" && g !== RAKITAN_TAB && g !== TESTI_TAB && g !== CALC_TAB && (group === "Semua" || group === g))
-          .map((g) => (
-            <section key={g} className="adm-group">
-              <h2>{g}</h2>
-              <div className="adm-grid">
-                {slots
-                  .filter((s) => s.group === g)
-                  .map((s) => (
+          .map((g) => {
+            const list =
+              g === "Produk"
+                ? (catalog?.products || []).map((p) => {
+                    const key = `product.${p.id}`;
+                    return IMAGE_SLOT_MAP[key] || { key, group: "Produk", label: p.name, url: "" };
+                  })
+                : slots.filter((s) => s.group === g);
+
+            return (
+              <section key={g} className="adm-group">
+                <h2>{g}</h2>
+                {g === "Produk" && <AddProductCard onCatalogSaved={setCatalog} toast={toast} />}
+                <div className="adm-grid">
+                  {list.map((s) => (
                     <Slot
                       key={s.key}
                       slot={s}
@@ -922,9 +1090,10 @@ export default function AdminDashboard({ slots, initial, initialCatalog, default
                       toast={toast}
                     />
                   ))}
-              </div>
-            </section>
-          ))}
+                </div>
+              </section>
+            );
+          })}
 
         {(group === "Semua" || group === RAKITAN_TAB) && (
           <section className="adm-group">

@@ -2,9 +2,12 @@ import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { isAdmin } from "@/lib/auth";
 import {
+  addProductCatalog,
   addTestimonialCatalog,
+  deleteProductCatalog,
   deleteTestimonialCatalog,
   getCatalog,
+  resetProductsCatalog,
   resetTestimonialsCatalog,
   updateCctvCalcCatalog,
   updateProductCatalog,
@@ -25,11 +28,17 @@ export async function PUT(req) {
 
   try {
     let catalog;
-    if (body.type === "product") {
+    if (body.type === "product_add") {
+      catalog = await addProductCatalog(body);
+    } else if (body.type === "product") {
       catalog = await updateProductCatalog(
         body.id,
-        body.reset ? null : { name: body.name, desc: body.desc, price: body.price }
+        body.reset ? null : { name: body.name, desc: body.desc, price: body.price, cat: body.cat, badge: body.badge }
       );
+    } else if (body.type === "product_delete") {
+      catalog = await deleteProductCatalog(body.id);
+    } else if (body.type === "product_reset") {
+      catalog = await resetProductsCatalog();
     } else if (body.type === "tier") {
       catalog = await updateTierCatalog(
         body.category,

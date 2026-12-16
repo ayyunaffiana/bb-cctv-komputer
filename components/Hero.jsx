@@ -62,7 +62,7 @@ export function HeroCamera() {
           <circle cx="69" cy="131" r="21" fill="url(#lens)" />
           <circle cx="62" cy="123" r="6" fill="#fff" opacity=".55" />
           <g className="ir"><circle cx="45" cy="108" r="2.5" /><circle cx="93" cy="108" r="2.5" /><circle cx="45" cy="154" r="2.5" /><circle cx="93" cy="154" r="2.5" /></g>
-          <text x="190" y="128" fontFamily="Poppins" fontWeight="800" fontSize="20" fill="#1f2937" letterSpacing="1" transform="rotate(-3 190 128)">BB CCTV</text>
+          <text x="172" y="128" fontFamily="Poppins" fontWeight="800" fontSize="18" fill="#1f2937" letterSpacing="1" transform="rotate(-3 172 128)">BEBE CCTV</text>
           <circle cx="290" cy="160" r="4" className="rec-dot" />
         </g>
       </svg>

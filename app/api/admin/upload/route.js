@@ -4,7 +4,7 @@ import { promises as fs } from "fs";
 import path from "path";
 import { isAdmin } from "@/lib/auth";
 import { setImage, UPLOAD_DIR } from "@/lib/images";
-import { DEFAULT_IMAGES } from "@/lib/imageSlots";
+import { isValidImageKey } from "@/lib/imageSlots";
 import { hasCloudinary, uploadImageToCloudinary } from "@/lib/cloudinary";
 import {
   ALLOWED_IMAGE_TYPES,
@@ -47,7 +47,7 @@ export async function POST(req) {
   const form = await req.formData();
   const key = String(form.get("key") || "");
   const file = form.get("file");
-  if (!(key in DEFAULT_IMAGES)) return NextResponse.json({ error: "Slot gambar tidak dikenal" }, { status: 400 });
+  if (!isValidImageKey(key)) return NextResponse.json({ error: "Slot gambar tidak dikenal" }, { status: 400 });
 
   const fileError = validateImageFileMeta(file);
   if (fileError) return NextResponse.json({ error: fileError }, { status: 400 });

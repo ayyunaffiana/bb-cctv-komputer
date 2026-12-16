@@ -46,8 +46,13 @@
 .adm-fields{display:grid;gap:6px;margin-bottom:8px}
 .adm-field{display:grid;gap:2px}
 .adm-field span{font-size:.7rem;font-weight:600;color:var(--muted)}
-.adm-field input,.adm-field textarea{width:100%;padding:6px 9px;border:1.5px solid var(--line);border-radius:8px;font:inherit;font-size:.76rem;outline:none;resize:vertical;background:#fff}
-.adm-field input:focus,.adm-field textarea:focus{border-color:var(--primary)}
+.adm-field input,.adm-field textarea,.adm-field select{width:100%;box-sizing:border-box;padding:6px 9px;border:1.5px solid var(--line);border-radius:8px;font:inherit;font-size:.76rem;outline:none;resize:vertical;background:#fff}
+.adm-field input:focus,.adm-field textarea:focus,.adm-field select:focus{border-color:var(--primary)}
+.adm-prod-row{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.adm-prod-new{margin-bottom:14px}
+.adm-prod-new-grid{display:grid;grid-template-columns:2fr 1.2fr 1fr 1fr;gap:8px}
+.adm-prod-new-grid input,.adm-prod-new-grid select{width:100%;min-width:0;box-sizing:border-box;padding:7px 9px;border:1.5px solid var(--line);border-radius:8px;font:inherit;font-size:.78rem;outline:none;background:#fff}
+.adm-prod-new-grid input:focus,.adm-prod-new-grid select:focus{border-color:var(--primary)}
 .adm-save-info{padding:6px 10px;border-radius:8px;background:var(--primary);color:#fff;font-size:.74rem;font-weight:600;border:none;cursor:pointer}
 .adm-save-info:disabled{opacity:.5;cursor:not-allowed}
 .adm-info-actions{display:flex;gap:6px}
@@ -86,7 +91,7 @@
 .adm-calc-box b{font-size:.86rem}
 .adm-calc-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
 .adm-calc-fields{display:grid;gap:8px}
-@media (max-width:640px){.adm-tier-row,.adm-testi-inputs,.adm-calc-grid{grid-template-columns:1fr}}
+@media (max-width:640px){.adm-tier-row,.adm-testi-inputs,.adm-calc-grid,.adm-prod-new-grid{grid-template-columns:1fr}}
 .adm-slot-err{margin:0 0 8px;padding:6px 8px;border-radius:8px;background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;font-size:.74rem;line-height:1.35}
 .adm-login{min-height:100vh;display:grid;place-items:center;background:linear-gradient(135deg,#0b1d45,#1a6fd6 60%,#22b5ee);padding:20px}
 .adm-card{background:#fff;border-radius:20px;padding:34px;width:min(400px,100%);display:grid;gap:14px;box-shadow:var(--shadow-lg)}
