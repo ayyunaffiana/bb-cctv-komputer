@@ -1449,7 +1449,7 @@ export default function AdminDashboard({ slots, initial, initialCatalog, default
             Anda masih memakai password default <b>admin123</b>. Set env <code>ADMIN_PASSWORD</code> sebelum online.
           </div>
         )}
-        <div className="adm-tabs">
+        <div className="adm-tabs adm-tabs-sticky">
           {groups.map((g) => (
             <button key={g} className={g === group ? "active" : ""} onClick={() => setGroup(g)}>
               {g}
